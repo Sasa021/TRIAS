@@ -177,6 +177,21 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 .tstatus{font-size:9.5px;padding:2px 7px;border-radius:9px;font-weight:500;}
 .s-active{background:#D9F0E5;color:var(--calm);}
 .s-idle{background:var(--pistage);color:var(--early);}
+.soc-esc{background:#fff;border:1px solid var(--border);border-left:3px solid #C0392B;border-radius:12px;padding:14px 16px;margin-bottom:14px;}
+.soc-esc h2{font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px;margin-bottom:4px;}
+.soc-esc h2 i{color:#C0392B;}
+.soc-esc-note{font-size:11px;color:var(--muted);margin-bottom:4px;line-height:1.5;}
+.soc-esc-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:12.5px;}
+.soc-esc-id{font-family:"Space Mono",monospace;font-size:10px;color:var(--muted);white-space:nowrap;}
+.soc-esc-title{flex:1;color:var(--ink);min-width:0;}
+.soc-esc a{color:var(--calm);font-weight:600;font-size:11.5px;text-decoration:none;white-space:nowrap;}
+.soc-esc a:hover{text-decoration:underline;}
+.soc-sev{font-family:"Space Mono",monospace;font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;white-space:nowrap;}
+.soc-sev-critical{background:#FADBD8;color:#C0392B;}
+.soc-sev-high{background:#FDEBD0;color:#CA6F1E;}
+.soc-sev-medium{background:var(--pistage);color:var(--calm);}
+.soc-sev-low{background:var(--evergreen);color:var(--resting);}
+.soc-sev-info{background:#fff;color:var(--muted);border:1px solid var(--border);}
 
 ::-webkit-scrollbar{width:4px;}
 ::-webkit-scrollbar-thumb{background:var(--evergreen);border-radius:2px;}
@@ -195,7 +210,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
   <nav class="sidebar-nav">
     <div class="nav-section-label">Main</div>
     <a class="nav-item" href="dashboard.html"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
-    <a class="nav-item" href="dashboard.html#soc-soon"><i class="ti ti-radar"></i>SOC Analysis</a>
+    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
     <a class="nav-item active" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
     <div class="nav-section-label">IR Phases</div>
@@ -248,6 +263,8 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
       <div class="sc-icon lt"><i class="ti ti-chart-pie" style="color:var(--calm)"></i></div>
     </div>
   </div>
+
+  <div id="soc-escalations" class="soc-esc" hidden></div>
 
   <div class="main-grid">
     <div class="phases-section">
@@ -551,6 +568,58 @@ function triasLogout() {
   window.location.href = 'index.html';
 }
 
+function socSevClass(sev) {
+  if (sev === 'Critical') return 'soc-sev-critical';
+  if (sev === 'High') return 'soc-sev-high';
+  if (sev === 'Medium') return 'soc-sev-medium';
+  if (sev === 'Low') return 'soc-sev-low';
+  return 'soc-sev-info';
+}
+
+function renderSocEscalations() {
+  var box = document.getElementById('soc-escalations');
+  if (!box) return;
+  var items = [];
+  try {
+    items = JSON.parse(localStorage.getItem('trias_soc_escalations') || '[]');
+  } catch (e) {}
+  if (!Array.isArray(items) || !items.length) {
+    box.hidden = true;
+    box.textContent = '';
+    return;
+  }
+  box.hidden = false;
+  box.textContent = '';
+  var heading = document.createElement('h2');
+  heading.innerHTML = '<i class="ti ti-arrow-up-right"></i> Escalated from SOC';
+  var note = document.createElement('p');
+  note.className = 'soc-esc-note';
+  note.textContent = 'These alerts were escalated from the SOC queue in this browser. They are demo records, not tickets in an external system.';
+  box.appendChild(heading);
+  box.appendChild(note);
+  items.forEach(function(item) {
+    var row = document.createElement('div');
+    row.className = 'soc-esc-row';
+    var sev = document.createElement('span');
+    sev.className = 'soc-sev ' + socSevClass(item && item.severity);
+    sev.textContent = (item && item.severity) || '';
+    var id = document.createElement('span');
+    id.className = 'soc-esc-id';
+    id.textContent = (item && item.alertId) || '';
+    var title = document.createElement('span');
+    title.className = 'soc-esc-title';
+    title.textContent = (item && item.title) || '';
+    var link = document.createElement('a');
+    link.href = 'soc.html#alert-' + encodeURIComponent((item && item.alertId) || '');
+    link.textContent = 'Open in SOC';
+    row.appendChild(sev);
+    row.appendChild(id);
+    row.appendChild(title);
+    row.appendChild(link);
+    box.appendChild(row);
+  });
+}
+
 function renderNotes() {
   var notes = loadNotes();
   var list  = document.getElementById('notes-list');
@@ -619,7 +688,12 @@ renderPhase();
 renderOverall();
 updateStats();
 renderNotes();
+renderSocEscalations();
 setInterval(renderNotes, 15000);
+setInterval(renderSocEscalations, 5000);
+window.addEventListener('storage', function(event) {
+  if (!event.key || event.key === 'trias_soc_escalations') renderSocEscalations();
+});
 
 document.getElementById('n-text').addEventListener('keydown', function(e){
   if(e.ctrlKey && e.key==='Enter') postNote();

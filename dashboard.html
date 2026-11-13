@@ -82,7 +82,7 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
     padding: 11px 24px; font-size: 13px;
     color: rgba(255,255,255,0.55); cursor: pointer;
     transition: all 0.15s; letter-spacing: 0.3px;
-    border-left: 3px solid transparent;
+    border-left: 3px solid transparent; text-decoration: none;
   }
 
   .nav-item i { font-size: 16px; }
@@ -150,10 +150,6 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
     font-family:inherit; cursor:pointer;
   }
   .logout-btn:hover { border-color:var(--early); color:var(--calm); }
-  .soc-soon {
-    background:var(--pistage); border:1px solid var(--border); color:var(--calm);
-    border-radius:10px; padding:12px 14px; font-size:13px; margin-bottom:16px;
-  }
 
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
@@ -206,9 +202,11 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
   .atbl tr:last-child td { border-bottom: none; }
 
   .sev { display:inline-block; font-size:9px; font-weight:700; padding:3px 8px; border-radius:4px; font-family:'Space Mono',monospace; letter-spacing:0.5px; }
-  .s-crit { background:#fde8e8; color:#9b1c1c; }
-  .s-high { background:#fef3c7; color:#92400e; }
+  .s-crit { background:#FADBD8; color:#C0392B; }
+  .s-high { background:#FDEBD0; color:#CA6F1E; }
   .s-med { background:var(--pistage); color:var(--calm); }
+  .s-low { background:var(--evergreen); color:var(--resting); }
+  .s-info { background:#fff; color:var(--text-muted); border:1px solid var(--border); }
 
   .a-name { color:var(--text-primary); }
   .a-time { font-family:'Space Mono',monospace; font-size:11px; color:var(--text-muted); }
@@ -286,7 +284,7 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
   <nav class="nav">
     <div class="nav-section">Main</div>
     <div class="nav-item active" onclick="setNav(this)"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
-    <div class="nav-item" onclick="showSocSoon()"><i class="ti ti-radar"></i>SOC Analysis</div>
+    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
     <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
     <div class="nav-section">Insights</div>
@@ -331,12 +329,10 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
       <button type="button" class="logout-btn" onclick="triasLogout()">Log out</button>
     </div>
   </div>
-  <div id="soc-soon" class="soc-soon" hidden>SOC Analysis is coming soon. This view stays on the dashboard until that page exists.</div>
-
   <!-- STAT CARDS -->
   <div class="stat-cards">
     <div class="stat-card sc1">
-      <div><div class="sc-label">Active Alerts</div><div class="sc-val">7</div><div class="sc-delta">↑ 2 since last shift</div></div>
+      <div><div class="sc-label">Active Alerts</div><div class="sc-val" id="dash-open-alerts">7</div><div class="sc-delta" id="dash-open-delta">Sample until the SOC page is opened</div></div>
       <div class="sc-icon"><i class="ti ti-alert-triangle"></i></div>
       <div class="sc-bg"></div>
     </div>
@@ -346,7 +342,7 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
       <div class="sc-bg"></div>
     </div>
     <div class="stat-card sc3">
-      <div><div class="sc-label">Mean Time to Respond</div><div class="sc-val">14m</div><div class="sc-delta">Target: &lt;10 min</div></div>
+      <div><div class="sc-label">Mean Time to Triage</div><div class="sc-val" id="dash-mttr">14m</div><div class="sc-delta" id="dash-mttr-delta">Sample until the SOC page is opened</div></div>
       <div class="sc-icon"><i class="ti ti-clock"></i></div>
       <div class="sc-bg"></div>
     </div>
@@ -356,12 +352,12 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
   <div class="row row-32">
     <div class="card">
       <div class="card-hdr">
-        <div><div class="card-title">Live Alert Queue</div><div class="card-sub-text">SIEM · real-time monitoring</div></div>
-        <span class="badge">LIVE</span>
+        <div><div class="card-title">Alert Queue</div><div class="card-sub-text" id="dash-alert-sub">Sample figures until the SOC page is opened in this browser</div></div>
+        <span class="badge" id="dash-alert-badge">DEMO</span>
       </div>
       <table class="atbl">
         <thead><tr><th>Severity</th><th>Alert</th><th>Source</th><th>Time</th></tr></thead>
-        <tbody>
+        <tbody id="dash-alert-body">
           <tr><td><span class="sev s-crit">CRITICAL</span></td><td class="a-name">Lateral movement: 192.168.1.42</td><td class="a-src">Endpoint</td><td class="a-time">09:14</td></tr>
           <tr><td><span class="sev s-high">HIGH</span></td><td class="a-name">Privilege escalation: svc_admin</td><td class="a-src">IAM</td><td class="a-time">08:57</td></tr>
           <tr><td><span class="sev s-high">HIGH</span></td><td class="a-name">Anomalous outbound: 4.3 GB exfil</td><td class="a-src">Network</td><td class="a-time">08:33</td></tr>
@@ -555,15 +551,6 @@ function triasLogout() {
   window.location.href = 'index.html';
 }
 
-function showSocSoon() {
-  var el = document.getElementById('soc-soon');
-  if (el) el.hidden = false;
-}
-if (location.hash === '#soc-soon') showSocSoon();
-window.addEventListener('hashchange', function () {
-  if (location.hash === '#soc-soon') showSocSoon();
-});
-
 function toggle(i) {
   states[cur][i] = !states[cur][i];
   saveIRStates();
@@ -664,14 +651,93 @@ function syncGRCDashboard() {
   } catch(e) { console.log('GRC sync error:', e); }
 }
 
+var SOC_DASH_KEY = 'trias_soc_dashboard';
+var socFallback = null;
+
+function dashSevClass(sev) {
+  if (sev === 'Critical') return 's-crit';
+  if (sev === 'High') return 's-high';
+  if (sev === 'Medium') return 's-med';
+  if (sev === 'Low') return 's-low';
+  return 's-info';
+}
+
+function formatHm(ts) {
+  var d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function formatMttt(mins) {
+  if (mins == null || mins !== mins) return 'n/a';
+  mins = Math.max(0, Math.round(Number(mins)));
+  if (mins < 60) return mins + 'm';
+  var hours = Math.floor(mins / 60);
+  var rest = mins % 60;
+  return rest ? hours + 'h ' + rest + 'm' : hours + 'h';
+}
+
+function syncSocDashboard() {
+  var countEl = document.getElementById('dash-open-alerts');
+  var deltaEl = document.getElementById('dash-open-delta');
+  var mttrEl = document.getElementById('dash-mttr');
+  var mttrDelta = document.getElementById('dash-mttr-delta');
+  var body = document.getElementById('dash-alert-body');
+  var sub = document.getElementById('dash-alert-sub');
+  if (!countEl || !body) return;
+  if (!socFallback) {
+    socFallback = {
+      count: countEl.textContent,
+      delta: deltaEl.textContent,
+      mttr: mttrEl.textContent,
+      mttrDelta: mttrDelta.textContent,
+      body: body.innerHTML,
+      sub: sub.textContent
+    };
+  }
+  var summary = null;
+  try { summary = JSON.parse(localStorage.getItem(SOC_DASH_KEY) || 'null'); } catch (e) {}
+  if (!summary || typeof summary !== 'object' || !Array.isArray(summary.latest)) {
+    countEl.textContent = socFallback.count;
+    deltaEl.textContent = socFallback.delta;
+    mttrEl.textContent = socFallback.mttr;
+    mttrDelta.textContent = socFallback.mttrDelta;
+    body.innerHTML = socFallback.body;
+    sub.textContent = socFallback.sub;
+    return;
+  }
+  countEl.textContent = String(summary.openAlerts == null ? 0 : summary.openAlerts);
+  deltaEl.textContent = String(summary.criticalHigh == null ? 0 : summary.criticalHigh) + ' critical or high still open';
+  mttrEl.textContent = formatMttt(summary.mttt);
+  mttrDelta.textContent = 'Mean time to triage from the SOC workspace';
+  sub.textContent = 'Open alerts from the SOC workspace in this browser';
+  var latest = summary.latest.slice(0, 5);
+  if (!latest.length) {
+    body.innerHTML = '<tr><td colspan="4" class="a-src">No open alerts in the SOC workspace</td></tr>';
+    return;
+  }
+  body.innerHTML = latest.map(function(alert) {
+    return '<tr><td><span class="sev ' + dashSevClass(alert && alert.severity) + '">' +
+      escapeHtml(String((alert && alert.severity) || '').toUpperCase()) + '</span></td>' +
+      '<td class="a-name">' + escapeHtml(alert && alert.title) + '</td>' +
+      '<td class="a-src">' + escapeHtml(alert && alert.source) + '</td>' +
+      '<td class="a-time">' + escapeHtml(formatHm(alert && alert.ts)) + '</td></tr>';
+  }).join('');
+}
+
 syncGRCDashboard();
-setInterval(syncGRCDashboard, 5000);
+syncSocDashboard();
+setInterval(function() {
+  syncGRCDashboard();
+  syncSocDashboard();
+}, 5000);
 window.addEventListener('storage', function (event) {
   if (!event.key || event.key === GRC_DATA_KEY || event.key === GRC_DASH_KEY) syncGRCDashboard();
   if (!event.key || event.key === IR_KEY) {
     loadIRStates();
     render();
   }
+  if (!event.key || event.key === SOC_DASH_KEY || event.key === 'trias_soc_data') syncSocDashboard();
 });
 </script>
 </body>
