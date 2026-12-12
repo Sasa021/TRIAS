@@ -4,9 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TRIAS: SOC Analysis</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
 <script>
 if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 </script>
+<script src="assets/trias-store.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -185,6 +187,20 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 
 ::-webkit-scrollbar{width:4px;}
 ::-webkit-scrollbar-thumb{background:var(--evergreen);border-radius:2px;}
+.tabs{display:flex;gap:4px;background:var(--card);border-radius:10px;padding:5px;border:1px solid var(--border);}
+.tab{flex:1;padding:8px 6px;border-radius:7px;font-size:11.5px;font-weight:500;cursor:pointer;border:none;background:transparent;color:var(--muted);transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:5px;font-family:"DM Sans",sans-serif;}
+.tab:hover{color:var(--calm);}
+.tab.active{background:var(--calm);color:#fff;}
+.tab i{font-size:14px;}
+.panel{display:none;}
+.panel.active{display:flex;flex-direction:column;gap:12px;}
+.resp-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:11.5px;color:var(--muted);margin-top:4px;}
+.resp-pill{display:inline-block;font-size:10px;font-weight:600;border-radius:8px;padding:2px 8px;border:1px solid var(--border);background:#fff;color:var(--calm);white-space:nowrap;}
+.resp-open{color:var(--red);}
+.resp-investigating{color:var(--amber);}
+.resp-resolved{color:#1E8449;}
+.resp-line a{color:var(--calm);font-weight:600;text-decoration:none;}
+.resp-line a:hover{text-decoration:underline;}
 </style>
 </head>
 <body>
@@ -200,9 +216,13 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
   <nav class="sidebar-nav">
     <div class="nav-section-label">Main</div>
     <a class="nav-item" href="dashboard.html"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
-    <a class="nav-item active" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
+    <a class="nav-item active" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis<span class="nav-badge" data-soc-open hidden></span></a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
-    <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
+    <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response<span class="nav-badge" data-ir-open hidden></span></a>
+    <div class="nav-section-label">SOC Sections</div>
+    <div class="nav-item active" onclick="switchTab('queue')" id="snav-queue"><i class="ti ti-list-search"></i>Alert Queue</div>
+    <div class="nav-item" onclick="switchTab('triage')" id="snav-triage"><i class="ti ti-stethoscope"></i>Triage</div>
+    <div class="nav-item" onclick="switchTab('mitre')" id="snav-mitre"><i class="ti ti-target-arrow"></i>MITRE Coverage</div>
   </nav>
   <div class="sidebar-footer">
     <div class="analyst-row">
@@ -251,9 +271,15 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
     <div class="left-col">
       <p class="sample-note">Seeded alerts are sample demo data for a fictional environment. Sources such as Microsoft Sentinel, Defender for Endpoint, and Entra ID sign-in logs are labels only. TRIAS does not ingest telemetry.</p>
 
-      <div class="card">
-        <div class="card-hdr">
-          <div class="card-title"><i class="ti ti-list-search"></i> Alert queue</div>
+      <div class="tabs">
+      <button type="button" class="tab active" id="tab-queue" onclick="switchTab('queue')"><i class="ti ti-list-search"></i>Alert Queue</button>
+      <button type="button" class="tab" id="tab-triage" onclick="switchTab('triage')"><i class="ti ti-stethoscope"></i>Triage</button>
+      <button type="button" class="tab" id="tab-mitre" onclick="switchTab('mitre')"><i class="ti ti-target-arrow"></i>MITRE Coverage</button>
+    </div>
+    <div class="panel active" id="panel-queue">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><i class="ti ti-list-search"></i> Alert queue</div>
           <div style="display:flex;gap:6px">
             <button type="button" class="btn-sm btn-primary" id="btn-add-toggle"><i class="ti ti-plus"></i> Add alert</button>
             <button type="button" class="btn-sm btn-outline" id="btn-reset"><i class="ti ti-refresh"></i> Reset demo data</button>
@@ -289,10 +315,21 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
         </div>
       </div>
 
-      <div class="card" id="detail-card" hidden>
+      </div>
+    <div class="panel" id="panel-triage">
+    <div class="card" id="triage-empty">
+      <div class="card-hdr">
+        <div class="card-title"><i class="ti ti-stethoscope"></i> Triage</div>
+      </div>
+      <div class="card-body">
+        <div class="empty-msg">Select an alert in the Alert Queue to triage it.</div>
+        <button type="button" class="btn-sm btn-outline" onclick="switchTab('queue')"><i class="ti ti-arrow-left"></i> Go to Alert Queue</button>
+      </div>
+    </div>
+    <div class="card" id="detail-card" hidden>
         <div class="card-hdr">
           <div class="card-title"><i class="ti ti-stethoscope"></i> Triage</div>
-          <span class="sev" id="d-sev"></span>
+          <div style="display:flex;gap:6px;align-items:center"><span class="sev" id="d-sev"></span><button type="button" class="btn-sm btn-outline" onclick="switchTab('queue')"><i class="ti ti-arrow-left"></i> Queue</button></div>
         </div>
         <div class="card-body">
           <div class="detail-grid">
@@ -324,7 +361,8 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
             <select class="fselect" id="d-risk" aria-label="Link to GRC risk"></select>
           </div>
           <div class="hint" id="d-risk-label"></div>
-          <div class="hint" id="d-esc-label"></div>
+          <div class="kv-label" style="margin-top:10px">Incident response</div>
+          <div class="resp-line" id="d-resp"></div>
           <div class="kv-label" style="margin-top:10px">Triage notes</div>
           <div class="triage-notes" id="d-notes"></div>
           <div class="form-row">
@@ -335,15 +373,18 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-hdr">
-          <div class="card-title"><i class="ti ti-target-arrow"></i> MITRE ATT&CK tactic coverage</div>
+      </div>
+    <div class="panel" id="panel-mitre">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title"><i class="ti ti-target-arrow"></i> MITRE ATT&CK tactic coverage</div>
           <span class="hint" style="margin:0">Enterprise tactics, counts from this queue</span>
         </div>
         <div class="card-body">
           <div class="tactic-list" id="tactic-list"></div>
         </div>
       </div>
+    </div>
     </div>
 
     <div class="notes-panel">
@@ -388,11 +429,8 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 </main>
 
 <script>
-var SOC_KEY = 'trias_soc_data';
-var NOTES_KEY = 'trias_soc_notes';
-var DASH_KEY = 'trias_soc_dashboard';
-var ESC_KEY = 'trias_soc_escalations';
-var GRC_KEY = 'trias_grc_data';
+var NOTES_KEY = TriasStore.KEYS.socNotes;
+var GRC_KEY = TriasStore.KEYS.grc;
 
 var TACTICS = [
   'Reconnaissance','Resource Development','Initial Access','Execution','Persistence',
@@ -458,9 +496,6 @@ function sevClass(sev) {
   return 'sev-info';
 }
 
-function isOpen(alert) {
-  return String(alert.status || '').indexOf('Closed') !== 0;
-}
 
 function timeAgo(ts) {
   var diff = Math.floor((Date.now() - ts) / 1000);
@@ -550,58 +585,18 @@ function buildSeed() {
 }
 
 function loadAlerts() {
-  try {
-    var raw = JSON.parse(localStorage.getItem(SOC_KEY) || 'null');
-    if (Array.isArray(raw)) return raw;
-  } catch (e) {}
-  return null;
+  return TriasStore.socAlerts();
 }
 
 function loadEscalations() {
-  try {
-    var raw = JSON.parse(localStorage.getItem(ESC_KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
-  } catch (e) { return []; }
+  return TriasStore.escalations();
 }
 
-function saveEscalations(items) {
-  localStorage.setItem(ESC_KEY, JSON.stringify(items));
-}
 
-function metrics(alerts) {
-  var open = alerts.filter(isOpen);
-  var criticalHigh = open.filter(function(a) {
-    return a.severity === 'Critical' || a.severity === 'High';
-  }).length;
-  var triaged = alerts.filter(function(a) { return a.triagedAt && a.ts && a.triagedAt >= a.ts; });
-  var mttt = null;
-  if (triaged.length) {
-    var sum = triaged.reduce(function(total, a) { return total + (a.triagedAt - a.ts); }, 0);
-    mttt = Math.round(sum / triaged.length / 60000);
-  }
-  var closed = alerts.filter(function(a) { return String(a.status || '').indexOf('Closed') === 0; });
-  var tp = closed.filter(function(a) { return a.status === 'Closed: True positive'; }).length;
-  var tpRate = closed.length ? Math.round(tp / closed.length * 100) : null;
-  return { openAlerts: open.length, criticalHigh: criticalHigh, mttt: mttt, tpRate: tpRate, open: open };
-}
 
-function publishDashboard(alerts) {
-  var m = metrics(alerts);
-  var latest = m.open.slice().sort(function(a, b) { return b.ts - a.ts; }).slice(0, 5).map(function(a) {
-    return { id: a.id, title: a.title, source: a.source, severity: a.severity, ts: a.ts };
-  });
-  localStorage.setItem(DASH_KEY, JSON.stringify({
-    openAlerts: m.openAlerts,
-    criticalHigh: m.criticalHigh,
-    mttt: m.mttt,
-    tpRate: m.tpRate,
-    latest: latest
-  }));
-}
 
 function saveAlerts(alerts) {
-  localStorage.setItem(SOC_KEY, JSON.stringify(alerts));
-  publishDashboard(alerts);
+  TriasStore.saveSocAlerts(alerts);
 }
 
 function ensureSeed() {
@@ -632,55 +627,13 @@ function markTriaged(alert) {
   if (!alert.triagedAt && alert.status && alert.status !== 'New') alert.triagedAt = Date.now();
 }
 
-function nextIncId(incidents) {
-  var max = 0;
-  (incidents || []).forEach(function(inc) {
-    var match = /^INC-(\d+)$/.exec(inc && inc.id || '');
-    if (match) max = Math.max(max, parseInt(match[1], 10));
-  });
-  return 'INC-' + String(max + 1).padStart(3, '0');
-}
 
-function grcIncidentFromEsc(esc, incidents) {
-  var sevMap = { Critical:'critical', High:'high', Medium:'medium', Low:'low', Informational:'informational' };
-  var owner = ANALYSTS.indexOf(esc.analyst) >= 0 ? esc.analyst : 'Mosa';
-  return {
-    id: nextIncId(incidents),
-    title: esc.title || 'SOC escalation',
-    sev: sevMap[esc.severity] || 'medium',
-    type: 'SOC escalation',
-    reg: 'ISO 27001',
-    owner: owner,
-    status: 'open',
-    ts: Date.now(),
-    socAlertId: esc.alertId
-  };
-}
 
-function upsertGrcIncident(esc) {
-  var data = null;
-  try { data = JSON.parse(localStorage.getItem(GRC_KEY) || 'null'); } catch (e) {}
-  if (!data || typeof data !== 'object' || !Array.isArray(data.incidents)) return;
-  if (data.incidents.some(function(inc) { return inc && inc.socAlertId === esc.alertId; })) return;
-  data.incidents.unshift(grcIncidentFromEsc(esc, data.incidents));
-  localStorage.setItem(GRC_KEY, JSON.stringify(data));
-}
 
-function removeGrcEscalations() {
-  var data = null;
-  try { data = JSON.parse(localStorage.getItem(GRC_KEY) || 'null'); } catch (e) {}
-  if (!data || !Array.isArray(data.incidents)) return;
-  data.incidents = data.incidents.filter(function(inc) { return !(inc && inc.socAlertId); });
-  localStorage.setItem(GRC_KEY, JSON.stringify(data));
-}
 
 function loadRisks() {
-  try {
-    var data = JSON.parse(localStorage.getItem(GRC_KEY) || 'null');
-    if (data && Array.isArray(data.risks)) {
-      return { risks: data.risks, saved: true };
-    }
-  } catch (e) {}
+  var data = TriasStore.get(GRC_KEY, null);
+  if (data && Array.isArray(data.risks)) return { risks: data.risks, saved: true };
   return { risks: SAMPLE_RISKS, saved: false };
 }
 
@@ -712,7 +665,7 @@ function filteredAlerts() {
 }
 
 function renderStats() {
-  var m = metrics(currentAlerts());
+  var m = TriasStore.socMetrics(currentAlerts());
   document.getElementById('s-open').textContent = String(m.openAlerts);
   document.getElementById('s-ch').textContent = String(m.criticalHigh);
   document.getElementById('s-mttt').textContent = m.mttt == null ? 'n/a' : m.mttt + 'm';
@@ -723,6 +676,10 @@ function renderStats() {
 function renderList() {
   var list = document.getElementById('alert-list');
   var rows = filteredAlerts();
+  var responses = {};
+  loadEscalations().forEach(function(esc) {
+    responses[esc.alertId] = 'IR ' + (TriasStore.RESPONSE_LABELS[esc.status] || 'Open');
+  });
   list.innerHTML = '';
   if (!rows.length) {
     var empty = document.createElement('div');
@@ -744,7 +701,7 @@ function renderList() {
     title.textContent = alert.title || '';
     var meta = document.createElement('div');
     meta.className = 'alert-meta';
-    meta.textContent = [alert.id, alert.sample ? 'Sample' : 'Manual', alert.source, alert.asset, alert.technique].filter(Boolean).join(' · ');
+    meta.textContent = [alert.id, alert.sample ? 'Sample' : 'Manual', alert.source, alert.asset, alert.technique, responses[alert.id]].filter(Boolean).join(' · ');
     main.appendChild(title);
     main.appendChild(meta);
     var status = document.createElement('span');
@@ -787,14 +744,37 @@ function renderRiskSelect(alert) {
   }
 }
 
-function renderDetail() {
-  var card = document.getElementById('detail-card');
-  var alert = selectedId ? findAlert(selectedId) : null;
-  if (!alert) {
-    card.hidden = true;
+function renderResponse(alert) {
+  var box = document.getElementById('d-resp');
+  box.textContent = '';
+  var resp = TriasStore.responseFor(alert.id);
+  if (!resp) {
+    box.textContent = 'Not escalated. Escalate to record this alert on the IR page and in the GRC incident log.';
     return;
   }
-  card.hidden = false;
+  var pill = document.createElement('span');
+  pill.className = 'resp-pill resp-' + resp.status;
+  pill.textContent = resp.label;
+  var ir = document.createElement('a');
+  ir.href = 'ir.html';
+  ir.textContent = 'Incident response';
+  var grc = document.createElement('a');
+  grc.href = 'grc.html#incidents';
+  grc.textContent = resp.incidentId ? 'GRC incident ' + resp.incidentId : 'GRC incident log';
+  box.appendChild(pill);
+  box.appendChild(ir);
+  box.appendChild(grc);
+}
+
+function renderDetail(soft) {
+  var card = document.getElementById('detail-card');
+  var empty = document.getElementById('triage-empty');
+  var alert = selectedId ? findAlert(selectedId) : null;
+  card.hidden = !alert;
+  empty.hidden = !!alert;
+  if (!alert) return;
+  // A change from another tab must not wipe what the analyst is typing in this form.
+  var keepForm = !!soft && card.contains(document.activeElement);
   document.getElementById('d-id').textContent = alert.id;
   document.getElementById('d-time').textContent = formatWhen(alert.ts);
   document.getElementById('d-source').textContent = alert.source || '';
@@ -805,22 +785,21 @@ function renderDetail() {
   var sev = document.getElementById('d-sev');
   sev.className = 'sev ' + sevClass(alert.severity);
   sev.textContent = alert.severity || '';
-  document.getElementById('d-status').value = alert.status || 'New';
-  document.getElementById('d-analyst').value = alert.analyst || '';
-  document.getElementById('d-verdict').value = alert.verdict || '';
-  renderRiskSelect(alert);
-  var esc = loadEscalations().some(function(item) { return item.alertId === alert.id; });
-  document.getElementById('d-esc-label').textContent = esc
-    ? 'Escalated to incident response and the GRC incident log.'
-    : 'Escalate to incident records this alert on the IR page and in the GRC incident log.';
+  if (!keepForm) {
+    document.getElementById('d-status').value = alert.status || 'New';
+    document.getElementById('d-analyst').value = alert.analyst || '';
+    document.getElementById('d-verdict').value = alert.verdict || '';
+    renderRiskSelect(alert);
+  }
+  renderResponse(alert);
   var notes = document.getElementById('d-notes');
   notes.innerHTML = '';
   var items = Array.isArray(alert.triageNotes) ? alert.triageNotes : [];
   if (!items.length) {
-    var empty = document.createElement('div');
-    empty.className = 'hint';
-    empty.textContent = 'No triage notes yet.';
-    notes.appendChild(empty);
+    var none = document.createElement('div');
+    none.className = 'hint';
+    none.textContent = 'No triage notes yet.';
+    notes.appendChild(none);
   } else {
     items.forEach(function(note) {
       var div = document.createElement('div');
@@ -870,10 +849,10 @@ function renderMitre() {
   });
 }
 
-function renderAll() {
+function renderAll(soft) {
   renderStats();
   renderList();
-  renderDetail();
+  renderDetail(soft);
   renderMitre();
 }
 
@@ -881,8 +860,7 @@ function openAlert(id) {
   selectedId = id;
   renderList();
   renderDetail();
-  var card = document.getElementById('detail-card');
-  if (!card.hidden) card.scrollIntoView({ block: 'nearest' });
+  switchTab('triage');
 }
 
 function recordVerdict() {
@@ -922,28 +900,6 @@ function linkRisk() {
   renderDetail();
 }
 
-function ensureEscalation(alert) {
-  var items = loadEscalations();
-  var record = null;
-  for (var i = 0; i < items.length; i++) if (items[i].alertId === alert.id) record = items[i];
-  if (!record) {
-    record = {
-      alertId: alert.id,
-      title: alert.title,
-      severity: alert.severity,
-      source: alert.source,
-      asset: alert.asset,
-      tactic: alert.tactic,
-      technique: alert.technique,
-      techniqueName: alert.techniqueName,
-      analyst: alert.analyst || '',
-      ts: Date.now()
-    };
-    items.unshift(record);
-    saveEscalations(items);
-  }
-  upsertGrcIncident(record);
-}
 
 function saveTriage() {
   if (!selectedId) return;
@@ -956,7 +912,7 @@ function saveTriage() {
     if (status === 'Closed: False positive') alert.verdict = 'False positive';
     markTriaged(alert);
   });
-  if (updated && updated.status === 'Escalated') ensureEscalation(updated);
+  if (updated && updated.status === 'Escalated') TriasStore.escalate(updated);
   renderAll();
 }
 
@@ -966,7 +922,7 @@ function escalate() {
     item.status = 'Escalated';
     markTriaged(item);
   });
-  if (alert) ensureEscalation(alert);
+  if (alert) TriasStore.escalate(alert);
   renderAll();
 }
 
@@ -1019,18 +975,16 @@ function addManual() {
 }
 
 function resetDemo() {
-  saveEscalations([]);
-  removeGrcEscalations();
+  TriasStore.clearEscalations();
   selectedId = null;
   saveAlerts(buildSeed());
   renderAll();
 }
 
 function loadNotes() {
-  try { return JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); }
-  catch (e) { return []; }
+  return TriasStore.get(NOTES_KEY, []);
 }
-function saveNotes(notes) { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); }
+function saveNotes(notes) { TriasStore.set(NOTES_KEY, notes); }
 
 function avColor(name) {
   var cols = ['#2B4336','#3A5C4A','#728A6E','#8EA48B','#324D3E','#4A6B58'];
@@ -1039,10 +993,12 @@ function avColor(name) {
   return cols[Math.abs(h) % cols.length];
 }
 
+// The empty message is detached when notes exist, so keep a reference to put it back.
+var NOTES_EMPTY_EL = document.getElementById('notes-empty');
 function renderNotes() {
   var notes = loadNotes();
   var list = document.getElementById('notes-list');
-  var empty = document.getElementById('notes-empty');
+  var empty = document.getElementById('notes-empty') || NOTES_EMPTY_EL;
   document.getElementById('notes-count').textContent = notes.length;
   if (!notes.length) {
     empty.style.display = 'block';
@@ -1106,11 +1062,55 @@ function triasLogout() {
   window.location.href = 'index.html';
 }
 
-function openFromHash() {
-  var match = /^#alert-(.+)$/.exec(location.hash || '');
-  if (!match) return;
-  var id = decodeURIComponent(match[1]);
-  if (findAlert(id)) openAlert(id);
+var TABS = ['queue', 'triage', 'mitre'];
+var curTab = 'queue';
+
+function setHash(value) {
+  try { history.replaceState(null, '', '#' + value); } catch (e) {}
+}
+
+function switchTab(tab, opts) {
+  if (TABS.indexOf(tab) < 0) tab = 'queue';
+  curTab = tab;
+  TABS.forEach(function(name) {
+    document.getElementById('tab-' + name).classList.toggle('active', name === tab);
+    document.getElementById('panel-' + name).classList.toggle('active', name === tab);
+    var side = document.getElementById('snav-' + name);
+    if (side) side.className = 'nav-item' + (name === tab ? ' active' : '');
+  });
+  if (!opts || opts.hash !== false) {
+    setHash(tab === 'triage' && selectedId ? 'alert-' + encodeURIComponent(selectedId) : tab);
+  }
+}
+
+// #queue, #triage and #mitre pick a tab. #alert-<id> opens Triage with that alert selected.
+function applyHash() {
+  var hash = location.hash || '';
+  var alertMatch = /^#alert-(.+)$/.exec(hash);
+  if (alertMatch) {
+    var id = '';
+    try { id = decodeURIComponent(alertMatch[1]); } catch (e) {}
+    if (id && findAlert(id)) {
+      selectedId = id;
+      renderList();
+      renderDetail();
+      switchTab('triage', { hash: false });
+      return;
+    }
+    switchTab('queue');
+    return;
+  }
+  var name = hash.replace(/^#/, '');
+  switchTab(TABS.indexOf(name) >= 0 ? name : 'queue', { hash: false });
+}
+
+function onStoreChange(event) {
+  var keys = TriasStore.KEYS;
+  if (event.key === keys.socNotes) { renderNotes(); return; }
+  // Queue cleared or corrupted from elsewhere: bring back the sample queue.
+  if (event.key === keys.soc && !loadAlerts()) { ensureSeed(); return; }
+  if (selectedId && !findAlert(selectedId)) selectedId = null;
+  renderAll(event.source === 'remote');
 }
 
 fillSelect(document.getElementById('f-sev'), SEVERITIES, 'All severities');
@@ -1157,11 +1157,13 @@ document.getElementById('n-text').addEventListener('keydown', function(event) {
 });
 
 ensureSeed();
-publishDashboard(currentAlerts());
 renderAll();
 renderNotes();
-openFromHash();
-setInterval(renderNotes, 15000);
+applyHash();
+window.addEventListener('hashchange', applyHash);
+TriasStore.subscribe([TriasStore.KEYS.soc, TriasStore.KEYS.esc, TriasStore.KEYS.grc, TriasStore.KEYS.socNotes], onStoreChange);
+// Only refreshes the "5m ago" labels on the notes board; the data itself arrives through the store.
+setInterval(renderNotes, 60000);
 </script>
 </body>
 </html>

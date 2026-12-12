@@ -32,7 +32,7 @@ SSO and the 2FA key screen are simulations. They do not contact an identity prov
 | --- | --- |
 | `index.html` | Login, account request, simulated SSO, simulated 2FA, passphrase reset |
 | `dashboard.html` | Alert summary, GRC summary, and the shared incident response checklist |
-| `soc.html` | Sample SIEM style alert queue, triage, MITRE ATT&CK coverage, and a notes board |
+| `soc.html` | Sample SIEM style alert queue in three tabs (Alert Queue, Triage, MITRE Coverage), a SOC Sections group in the sidebar, and a notes board. Deep links: `#queue`, `#triage`, `#mitre` and `#alert-<id>` |
 | `grc.html` | Risk register, controls, audits, incident log, and a notes board |
 | `ir.html` | Six phase incident response checklist, escalations from SOC, and a notes board |
 
@@ -53,13 +53,13 @@ SSO and the 2FA key screen are simulations. They do not contact an identity prov
 | `trias_soc_data` | SOC alert queue, including triage notes, verdicts, and linked risk ids |
 | `trias_soc_notes` | SOC notes board |
 | `trias_soc_dashboard` | Open alerts, critical and high open, mean time to triage, true positive rate, and the five newest open alerts |
-| `trias_soc_escalations` | Alerts escalated from SOC to incident response |
+| `trias_soc_escalations` | Alerts escalated from SOC to incident response, with a response status (open, investigating or resolved) |
 
-Checklist checks use the same phase and item indexes on the dashboard and the incident response page. The dashboard also reads `trias_grc_data` for the risk list and framework bars, reads `trias_grc_dashboard` for the compliance figure, polls every few seconds, and listens for `storage` events from another tab.
+All pages read and write these keys through one shared layer, `assets/trias-store.js`. It gives every page `get`, `set` and `subscribe` helpers over the existing keys, so saved data and key names are unchanged. A change reaches other open tabs through the `storage` event and a `BroadcastChannel`, and reaches other code in the same tab through `subscribe`. A write that does not change the stored value is skipped, which stops update loops. Missing, cleared or corrupted values fall back to defaults instead of breaking a page. There is no polling for data. The only timers left refresh the relative times ("5m ago") on the notes boards.
 
-The same polling and `storage` listener reads `trias_soc_dashboard` for the alert count, mean time to triage, and alert queue. Until that key exists, those dashboard fields stay on the built in sample figures.
+Checklist checks use the same phase and item indexes on the dashboard and the incident response page, and a tick on one shows on the other straight away. The dashboard reads `trias_grc_data` for the risk list and framework bars, `trias_grc_dashboard` for the compliance figure, and `trias_soc_dashboard` for the alert count, mean time to triage, and alert queue. Until that last key exists, those dashboard fields stay on the built in sample figures. The sidebar shows the number of open SOC alerts and unresolved escalations on every page.
 
-Escalating an alert sets its status to Escalated, appends a record to `trias_soc_escalations`, and adds an incident to `trias_grc_data.incidents` when that object is already saved. The incident uses the existing GRC shape (`id`, `title`, `sev`, `type`, `reg`, `owner`, `status`, `ts`) plus `socAlertId`. If the GRC object is not saved yet, `grc.html` copies the escalation into the incident log the next time that page loads. `ir.html` lists the same escalations under Escalated from SOC, with a link back to the alert. An alert can also store a `riskId` chosen from `trias_grc_data.risks`. Reset demo data on the SOC page restores the sample queue and removes those SOC escalations from IR and GRC. It does not remove other GRC incidents.
+Escalating an alert sets its status to Escalated, appends a record to `trias_soc_escalations`, and adds an incident to `trias_grc_data.incidents` when that object is already saved. The incident uses the existing GRC shape (`id`, `title`, `sev`, `type`, `reg`, `owner`, `status`, `ts`) plus `socAlertId`. If the GRC object is not saved yet, `grc.html` copies the escalation into the incident log the next time that page loads. `ir.html` lists the same escalations under Escalated from SOC, with a link back to the alert and a status selector. The status is shared by the escalation record, the linked GRC incident and the SOC alert, so a change in IR or GRC shows in the Triage tab and the queue of the SOC page without a refresh. Deleting a linked incident in GRC keeps the escalation but stops GRC from creating the incident again. An alert can also store a `riskId` chosen from `trias_grc_data.risks`. Reset demo data on the SOC page restores the sample queue and removes those SOC escalations from IR and GRC. It does not remove other GRC incidents.
 
 ## What this demo does not do
 
@@ -68,7 +68,7 @@ Escalating an alert sets its status to Escalated, appends a record to `trias_soc
 - It does not perform real authentication, SSO, or two factor verification.
 - The threat chart and alert volume chart on the dashboard stay sample figures.
 - The alert count, mean time to triage, and alert queue on the dashboard are sample figures until `soc.html` has been opened in this browser. After that they follow `trias_soc_dashboard`.
-- SOC, IR, and GRC records stay in this browser. Escalating an alert does not open a ticket anywhere else.
+- SOC, IR, and GRC records stay in this browser. Live sync works between tabs and windows of the same browser profile on one device. It does not sync between different browsers, devices or users. Escalating an alert does not open a ticket anywhere else.
 
 The screens mention ISO 27001, NIST, POPIA, and CIS Controls as labels on sample compliance content. TRIAS does not assess or certify against those standards.
 

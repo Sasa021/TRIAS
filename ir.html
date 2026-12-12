@@ -4,9 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TRIAS: Incident Response</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
 <script>
 if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 </script>
+<script src="assets/trias-store.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -184,6 +186,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 .soc-esc-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:12.5px;}
 .soc-esc-id{font-family:"Space Mono",monospace;font-size:10px;color:var(--muted);white-space:nowrap;}
 .soc-esc-title{flex:1;color:var(--ink);min-width:0;}
+.soc-esc-status{font-size:10px;padding:2px 6px;border:1px solid var(--border);border-radius:5px;background:#fff;color:var(--muted);font-family:"DM Sans",sans-serif;}
 .soc-esc a{color:var(--calm);font-weight:600;font-size:11.5px;text-decoration:none;white-space:nowrap;}
 .soc-esc a:hover{text-decoration:underline;}
 .soc-sev{font-family:"Space Mono",monospace;font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;white-space:nowrap;}
@@ -210,9 +213,9 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
   <nav class="sidebar-nav">
     <div class="nav-section-label">Main</div>
     <a class="nav-item" href="dashboard.html"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
-    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
+    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis<span class="nav-badge" data-soc-open hidden></span></a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
-    <a class="nav-item active" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
+    <a class="nav-item active" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response<span class="nav-badge" data-ir-open hidden></span></a>
     <div class="nav-section-label">IR Phases</div>
     <div class="nav-item" onclick="selectPhase(0)" id="snav0"><i class="ti ti-settings"></i>Preparation</div>
     <div class="nav-item" onclick="selectPhase(1)" id="snav1"><i class="ti ti-eye"></i>Identification</div>
@@ -399,19 +402,17 @@ var PHASES = [
   }
 ];
 
-var IR_KEY    = 'pele_ir_checklist';
-var NOTES_KEY = 'pele_ir_notes';
+var IR_KEY    = TriasStore.KEYS.ir;
+var NOTES_KEY = TriasStore.KEYS.irNotes;
 var cur = 0;
 var states = PHASES.map(function(p){ return p.items.map(function(){ return false; }); });
 
 // ── STORAGE ────────────────────────────────────────────
 function loadStates() {
-  try {
-    var saved = JSON.parse(localStorage.getItem(IR_KEY) || '{}');
-    states = PHASES.map(function(p,pi){
-      return p.items.map(function(_,ii){ return !!(saved[pi] && saved[pi][ii]); });
-    });
-  } catch(e) {}
+  var saved = TriasStore.get(IR_KEY, {});
+  states = PHASES.map(function(p,pi){
+    return p.items.map(function(_,ii){ return !!(saved[pi] && saved[pi][ii]); });
+  });
 }
 
 function saveStates() {
@@ -420,15 +421,12 @@ function saveStates() {
     obj[pi] = {};
     ph.forEach(function(done,ii){ obj[pi][ii] = done; });
   });
-  localStorage.setItem(IR_KEY, JSON.stringify(obj));
+  TriasStore.set(IR_KEY, obj);
 }
 
-function loadNotes() {
-  try { return JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'); }
-  catch(e) { return []; }
-}
+function loadNotes() { return TriasStore.get(NOTES_KEY, []); }
 
-function saveNotes(notes) { localStorage.setItem(NOTES_KEY, JSON.stringify(notes)); }
+function saveNotes(notes) { TriasStore.set(NOTES_KEY, notes); }
 
 // ── STATS ──────────────────────────────────────────────
 function calcStats() {
@@ -579,11 +577,9 @@ function socSevClass(sev) {
 function renderSocEscalations() {
   var box = document.getElementById('soc-escalations');
   if (!box) return;
-  var items = [];
-  try {
-    items = JSON.parse(localStorage.getItem('trias_soc_escalations') || '[]');
-  } catch (e) {}
-  if (!Array.isArray(items) || !items.length) {
+  var items = TriasStore.escalations();
+  var alerts = TriasStore.socAlerts();
+  if (!items.length && !alerts) {
     box.hidden = true;
     box.textContent = '';
     return;
@@ -594,36 +590,62 @@ function renderSocEscalations() {
   heading.innerHTML = '<i class="ti ti-arrow-up-right"></i> Escalated from SOC';
   var note = document.createElement('p');
   note.className = 'soc-esc-note';
-  note.textContent = 'These alerts were escalated from the SOC queue in this browser. They are demo records, not tickets in an external system.';
+  note.textContent = 'These alerts were escalated from the SOC queue in this browser. They are demo records, not tickets in an external system. Changing a status here also changes it in GRC and in the SOC alert.';
   box.appendChild(heading);
   box.appendChild(note);
+  if (alerts) {
+    var m = TriasStore.socMetrics(alerts);
+    var queue = document.createElement('p');
+    queue.className = 'soc-esc-note';
+    queue.textContent = 'SOC queue: ' + m.openAlerts + ' open alerts, ' + m.criticalHigh + ' critical or high. ';
+    var queueLink = document.createElement('a');
+    queueLink.href = 'soc.html#queue';
+    queueLink.textContent = 'Open the SOC queue';
+    queue.appendChild(queueLink);
+    box.appendChild(queue);
+  }
   items.forEach(function(item) {
+    var resp = TriasStore.responseFor(item.alertId);
     var row = document.createElement('div');
     row.className = 'soc-esc-row';
     var sev = document.createElement('span');
-    sev.className = 'soc-sev ' + socSevClass(item && item.severity);
-    sev.textContent = (item && item.severity) || '';
+    sev.className = 'soc-sev ' + socSevClass(item.severity);
+    sev.textContent = item.severity || '';
     var id = document.createElement('span');
     id.className = 'soc-esc-id';
-    id.textContent = (item && item.alertId) || '';
+    id.textContent = item.alertId + (resp && resp.incidentId ? ' · ' + resp.incidentId : '');
     var title = document.createElement('span');
     title.className = 'soc-esc-title';
-    title.textContent = (item && item.title) || '';
+    title.textContent = item.title || '';
+    var select = document.createElement('select');
+    select.className = 'soc-esc-status';
+    select.setAttribute('aria-label', 'Response status for ' + item.alertId);
+    TriasStore.RESPONSE_STATUSES.forEach(function(value) {
+      var opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = TriasStore.RESPONSE_LABELS[value];
+      if (resp && resp.status === value) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.addEventListener('change', function() { TriasStore.setResponseStatus(item.alertId, select.value); });
     var link = document.createElement('a');
-    link.href = 'soc.html#alert-' + encodeURIComponent((item && item.alertId) || '');
+    link.href = 'soc.html#alert-' + encodeURIComponent(item.alertId);
     link.textContent = 'Open in SOC';
     row.appendChild(sev);
     row.appendChild(id);
     row.appendChild(title);
+    row.appendChild(select);
     row.appendChild(link);
     box.appendChild(row);
   });
 }
 
+// The empty message is detached when notes exist, so keep a reference to put it back.
+var NOTES_EMPTY_EL = document.getElementById('notes-empty');
 function renderNotes() {
   var notes = loadNotes();
   var list  = document.getElementById('notes-list');
-  var empty = document.getElementById('notes-empty');
+  var empty = document.getElementById('notes-empty') || NOTES_EMPTY_EL;
   document.getElementById('notes-count').textContent = notes.length;
   if(!notes.length){ empty.style.display='block'; list.innerHTML=''; list.appendChild(empty); return; }
   empty.style.display='none';
@@ -689,11 +711,17 @@ renderOverall();
 updateStats();
 renderNotes();
 renderSocEscalations();
-setInterval(renderNotes, 15000);
-setInterval(renderSocEscalations, 5000);
-window.addEventListener('storage', function(event) {
-  if (!event.key || event.key === 'trias_soc_escalations') renderSocEscalations();
+// Only refreshes the relative times on the notes board; the data arrives through the store.
+setInterval(renderNotes, 60000);
+TriasStore.subscribe([TriasStore.KEYS.esc, TriasStore.KEYS.soc, TriasStore.KEYS.grc], renderSocEscalations);
+TriasStore.subscribe(IR_KEY, function() {
+  loadStates();
+  renderTabs();
+  renderPhase();
+  renderOverall();
+  updateStats();
 });
+TriasStore.subscribe(NOTES_KEY, renderNotes);
 
 document.getElementById('n-text').addEventListener('keydown', function(e){
   if(e.ctrlKey && e.key==='Enter') postNote();

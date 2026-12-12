@@ -4,9 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TRIAS: Proactive SOC + GRC Framework</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
 <script>
 if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 </script>
+<script src="assets/trias-store.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -284,9 +286,9 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
   <nav class="nav">
     <div class="nav-section">Main</div>
     <div class="nav-item active" onclick="setNav(this)"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
-    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
+    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis<span class="nav-badge" data-soc-open hidden></span></a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
-    <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
+    <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response<span class="nav-badge" data-ir-open hidden></span></a>
     <div class="nav-section">Insights</div>
     <div class="nav-item" onclick="setNav(this)"><i class="ti ti-chart-bar"></i>Statistics</div>
     <div class="nav-item" onclick="setNav(this)"><i class="ti ti-settings"></i>Settings</div>
@@ -508,11 +510,11 @@ const phases = [
 let cur = 0;
 let states = phases.map(p => p.items.map(function () { return false; }));
 
-const IR_KEY = 'pele_ir_checklist';
+const IR_KEY = TriasStore.KEYS.ir;
 
 function loadIRStates() {
   try {
-    const saved = JSON.parse(localStorage.getItem(IR_KEY) || '{}');
+    const saved = TriasStore.get(IR_KEY, {});
     states = phases.map((p,pi) =>
       p.items.map((_,ii) => !!(saved[pi] && saved[pi][ii]))
     );
@@ -525,7 +527,7 @@ function saveIRStates() {
     obj[pi] = {};
     phase.forEach((done,ii) => { obj[pi][ii] = done; });
   });
-  localStorage.setItem(IR_KEY, JSON.stringify(obj));
+  TriasStore.set(IR_KEY, obj);
 }
 
 function escapeHtml(value) {
@@ -572,8 +574,8 @@ function setNav(el) {
 render();
 
 // ── LIVE GRC SYNC FROM grc.html ──────────────────────────
-var GRC_DATA_KEY = 'trias_grc_data';
-var GRC_DASH_KEY = 'trias_grc_dashboard';
+var GRC_DATA_KEY = TriasStore.KEYS.grc;
+var GRC_DASH_KEY = TriasStore.KEYS.grcDash;
 var FW_MAP = {ISO:0.91, NIST:0.83, POPIA:0.76, CIS:0.69};
 
 function applyGrcSummary(summary) {
@@ -595,15 +597,11 @@ function applyGrcSummary(summary) {
 function syncGRCDashboard() {
   try {
     var summary = null;
-    var summaryRaw = localStorage.getItem(GRC_DASH_KEY);
-    if (summaryRaw) {
-      summary = JSON.parse(summaryRaw);
-      applyGrcSummary(summary);
-    }
+    summary = TriasStore.get(GRC_DASH_KEY, null);
+    if (summary) applyGrcSummary(summary);
 
-    var raw = localStorage.getItem(GRC_DATA_KEY);
-    if (!raw) return;
-    var D = JSON.parse(raw);
+    var D = TriasStore.get(GRC_DATA_KEY, null);
+    if (!D) return;
     var controls = Array.isArray(D.controls) ? D.controls : [];
     var passing = controls.filter(function(c){ return c.status === 'pass'; }).length;
     var total   = controls.length;
@@ -651,7 +649,7 @@ function syncGRCDashboard() {
   } catch(e) { console.log('GRC sync error:', e); }
 }
 
-var SOC_DASH_KEY = 'trias_soc_dashboard';
+var SOC_DASH_KEY = TriasStore.KEYS.socDash;
 var socFallback = null;
 
 function dashSevClass(sev) {
@@ -696,7 +694,7 @@ function syncSocDashboard() {
     };
   }
   var summary = null;
-  try { summary = JSON.parse(localStorage.getItem(SOC_DASH_KEY) || 'null'); } catch (e) {}
+  summary = TriasStore.get(SOC_DASH_KEY, null);
   if (!summary || typeof summary !== 'object' || !Array.isArray(summary.latest)) {
     countEl.textContent = socFallback.count;
     deltaEl.textContent = socFallback.delta;
@@ -727,18 +725,12 @@ function syncSocDashboard() {
 
 syncGRCDashboard();
 syncSocDashboard();
-setInterval(function() {
-  syncGRCDashboard();
-  syncSocDashboard();
-}, 5000);
-window.addEventListener('storage', function (event) {
-  if (!event.key || event.key === GRC_DATA_KEY || event.key === GRC_DASH_KEY) syncGRCDashboard();
-  if (!event.key || event.key === IR_KEY) {
-    loadIRStates();
-    render();
-  }
-  if (!event.key || event.key === SOC_DASH_KEY || event.key === 'trias_soc_data') syncSocDashboard();
+TriasStore.subscribe([GRC_DATA_KEY, GRC_DASH_KEY], syncGRCDashboard);
+TriasStore.subscribe(IR_KEY, function () {
+  loadIRStates();
+  render();
 });
+TriasStore.subscribe([SOC_DASH_KEY, TriasStore.KEYS.soc], syncSocDashboard);
 </script>
 </body>
 </html>

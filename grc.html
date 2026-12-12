@@ -4,9 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TRIAS: GRC Compliance</title>
+<link rel="icon" type="image/png" href="assets/logo.png">
 <script>
 if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 </script>
+<script src="assets/trias-store.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -289,9 +291,9 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
   <nav class="sb-nav">
     <div class="nav-lbl">Main</div>
     <a class="nav-item" href="dashboard.html"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
-    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
+    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis<span class="nav-badge" data-soc-open hidden></span></a>
     <a class="nav-item active" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
-    <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
+    <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response<span class="nav-badge" data-ir-open hidden></span></a>
     <div class="nav-lbl">GRC Sections</div>
     <div class="nav-item" onclick="switchTab('risk')" id="snav-risk"><i class="ti ti-alert-triangle"></i>Risk Assessment</div>
     <div class="nav-item" onclick="switchTab('controls')" id="snav-controls"><i class="ti ti-shield-check"></i>Control Frameworks</div>
@@ -538,9 +540,9 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 </main>
 
 <script>
-var GRC_KEY    = 'trias_grc_data';
-var NOTES_KEY  = 'trias_grc_notes';
-var DASH_KEY   = 'trias_grc_dashboard';
+var GRC_KEY    = TriasStore.KEYS.grc;
+var NOTES_KEY  = TriasStore.KEYS.grcNotes;
+var DASH_KEY   = TriasStore.KEYS.grcDash;
 var curTab     = 'risk';
 var selCell    = null;
 
@@ -598,16 +600,10 @@ var DEFAULT_INCIDENTS = [
 ];
 
 // ── STORAGE ─────────────────────────────────────────────
-function loadData() {
-  try {
-    var raw = localStorage.getItem(GRC_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch(e) { return null; }
-}
-function saveData(d) { localStorage.setItem(GRC_KEY, JSON.stringify(d)); }
-function loadNotes() { try { return JSON.parse(localStorage.getItem(NOTES_KEY)||'[]'); } catch(e){ return []; } }
-function saveNotes(n) { localStorage.setItem(NOTES_KEY, JSON.stringify(n)); }
+function loadData() { return TriasStore.get(GRC_KEY, null); }
+function saveData(d) { TriasStore.set(GRC_KEY, d); }
+function loadNotes() { return TriasStore.get(NOTES_KEY, []); }
+function saveNotes(n) { TriasStore.set(NOTES_KEY, n); }
 
 function loadOrDefault() {
   var stored = loadData();
@@ -628,44 +624,10 @@ function loadOrDefault() {
   return stored;
 }
 
-function nextIncId(incidents) {
-  var max = 0;
-  (incidents || []).forEach(function(inc) {
-    var match = /^INC-(\d+)$/.exec(inc && inc.id || '');
-    if (match) max = Math.max(max, parseInt(match[1], 10));
-  });
-  return 'INC-' + String(max + 1).padStart(3, '0');
-}
 
-function mergeSocEscalations(data) {
-  var raw = [];
-  try { raw = JSON.parse(localStorage.getItem('trias_soc_escalations') || '[]'); } catch (e) {}
-  if (!Array.isArray(raw) || !raw.length || !Array.isArray(data.incidents)) return false;
-  var changed = false;
-  var sevMap = { Critical:'critical', High:'high', Medium:'medium', Low:'low', Informational:'informational' };
-  var owners = { Mosa:1, Thabo:1, Amara:1, Riya:1 };
-  raw.forEach(function(esc) {
-    if (!esc || !esc.alertId) return;
-    var exists = data.incidents.some(function(inc) { return inc && inc.socAlertId === esc.alertId; });
-    if (exists) return;
-    data.incidents.unshift({
-      id: nextIncId(data.incidents),
-      title: esc.title || 'SOC escalation',
-      sev: sevMap[esc.severity] || 'medium',
-      type: 'SOC escalation',
-      reg: 'ISO 27001',
-      owner: owners[esc.analyst] ? esc.analyst : 'Mosa',
-      status: 'open',
-      ts: esc.ts || Date.now(),
-      socAlertId: esc.alertId
-    });
-    changed = true;
-  });
-  return changed;
-}
 
 var D = loadOrDefault();
-if (mergeSocEscalations(D)) saveData(D);
+if (TriasStore.mergeEscalationsInto(D)) saveData(D);
 
 // ── TAB SWITCHING ────────────────────────────────────────
 function switchTab(tab) {
@@ -693,7 +655,7 @@ function updateStats() {
   document.getElementById('grc-status').textContent =
     passPct>=85 ? 'Compliant' : passPct>=60 ? 'Partially Compliant' : 'Non-Compliant';
   // Sync to dashboard localStorage
-  localStorage.setItem(DASH_KEY, JSON.stringify({compliance:passPct,openRisks:openRisks,controls:activeCtrl}));
+  TriasStore.set(DASH_KEY, {compliance:passPct,openRisks:openRisks,controls:activeCtrl});
 }
 
 // ── RISK MATRIX ──────────────────────────────────────────
@@ -1029,7 +991,7 @@ function logIncident() {
   var title = document.getElementById('inc-title').value.trim();
   if(!title) { document.getElementById('inc-title').focus(); return; }
   var inc = {
-    id: nextIncId(D.incidents),
+    id: TriasStore.nextIncId(D.incidents),
     title: title,
     sev:   document.getElementById('inc-sev').value,
     type:  document.getElementById('inc-type').value,
@@ -1044,10 +1006,17 @@ function logIncident() {
 
 function updateIncStatus(id, status) {
   var inc = D.incidents.find(function(x){ return x.id===id; });
-  if(inc){ inc.status=status; saveData(D); renderIncidents(); }
+  if (!inc) return;
+  inc.status = status;
+  saveData(D);
+  // An incident that came from a SOC alert shares its status with IR and the SOC queue.
+  if (inc.socAlertId) TriasStore.setResponseStatus(inc.socAlertId, status);
+  renderIncidents();
 }
 
 function deleteInc(id) {
+  var gone = D.incidents.find(function(x){ return x.id===id; });
+  if (gone && gone.socAlertId) TriasStore.dismissGrcIncident(gone.socAlertId);
   D.incidents = D.incidents.filter(function(x){ return x.id!==id; });
   saveData(D); renderIncidents(); updateStats();
 }
@@ -1084,10 +1053,12 @@ function triasLogout() {
   window.location.href = 'index.html';
 }
 
+// The empty message is detached when notes exist, so keep a reference to put it back.
+var NOTES_EMPTY_EL = document.getElementById('notes-empty');
 function renderNotes() {
   var notes=loadNotes();
   var list=document.getElementById('notes-list');
-  var empty=document.getElementById('notes-empty');
+  var empty = document.getElementById('notes-empty') || NOTES_EMPTY_EL;
   document.getElementById('notes-count').textContent=notes.length;
   if(!notes.length){ empty.style.display='block'; list.innerHTML=''; list.appendChild(empty); return; }
   empty.style.display='none';
@@ -1148,17 +1119,17 @@ renderAudits();
 renderIncidents();
 updateStats();
 renderNotes();
-setInterval(renderNotes,15000);
+// Only refreshes the relative times on the notes board; the data arrives through the store.
+setInterval(renderNotes,60000);
 
 document.getElementById('n-text').addEventListener('keydown',function(e){
   if(e.ctrlKey&&e.key==='Enter') postNote();
 });
 
 if (location.hash === '#incidents') switchTab('incidents');
-window.addEventListener('storage', function(event) {
-  if (event.key && event.key !== GRC_KEY && event.key !== 'trias_soc_escalations') return;
+function reloadFromStore() {
   D = loadOrDefault();
-  if (mergeSocEscalations(D)) saveData(D);
+  if (TriasStore.mergeEscalationsInto(D)) saveData(D);
   renderMatrix();
   renderRiskTable();
   renderControls();
@@ -1166,7 +1137,9 @@ window.addEventListener('storage', function(event) {
   renderAudits();
   renderIncidents();
   updateStats();
-});
+}
+TriasStore.subscribe([GRC_KEY, TriasStore.KEYS.esc], reloadFromStore);
+TriasStore.subscribe(NOTES_KEY, renderNotes);
 </script>
 </body>
 </html>
