@@ -197,7 +197,7 @@
 
     <div class="demo-notice" role="note">
       <strong>Demo only, no real authentication. Data stays in your browser.</strong>
-      Demo analyst: REMOVED. Passphrase: REMOVED
+      New here? Choose Register to create your own analyst account.
     </div>
 
     <!-- ═══════════════════════════════════════
@@ -211,7 +211,7 @@
 
       <div class="field">
         <label>Analyst ID</label>
-        <input id="login-uid" type="text" placeholder="REMOVED" oninput="checkLogin()"/>
+        <input id="login-uid" type="text" placeholder="you@example.com" oninput="checkLogin()"/>
       </div>
       <div class="field">
         <label>Passphrase</label>
@@ -347,14 +347,18 @@
     <div class="screen" id="screen-forgot">
       <div class="back-link" onclick="showScreen('screen-login')"><i class="ti ti-arrow-left"></i> Back to login</div>
       <div class="hi-title">Reset passphrase</div>
-      <div class="hi-sub">Enter your Analyst ID and we'll reset your access.</div>
+      <div class="hi-sub">Enter your Analyst ID and choose a new passphrase. This only changes the account stored in this browser.</div>
 
       <div class="alert alert-error" id="forgot-error"><i class="ti ti-alert-circle"></i> No account found with that Analyst ID.</div>
-      <div class="alert alert-success" id="forgot-success"><i class="ti ti-check"></i> Passphrase reset to <b>REMOVED</b>. Log in with that passphrase.</div>
+      <div class="alert alert-success" id="forgot-success"><i class="ti ti-check"></i> Passphrase updated. Log in with your new passphrase.</div>
 
       <div class="field">
         <label>Analyst ID</label>
-        <input id="forgot-uid" type="text" placeholder="REMOVED"/>
+        <input id="forgot-uid" type="text" placeholder="you@example.com"/>
+      </div>
+      <div class="field">
+        <label>New passphrase</label>
+        <input id="forgot-pwd" type="password" placeholder="At least 8 characters"/>
       </div>
       <button class="primary-btn full-ready" onclick="doForgot()" style="margin-bottom:16px">
         <i class="ti ti-send"></i> Reset passphrase
@@ -405,8 +409,6 @@
 <script>
 // ─── STORAGE HELPERS ───────────────────────────────────────
 const SESSION_KEY = 'trias_session';
-const DEMO_UID = 'REMOVED';
-const DEMO_PASSPHRASE = 'REMOVED';
 
 function getAccounts() {
   try { return JSON.parse(localStorage.getItem('pele_accounts') || '[]'); } catch { return []; }
@@ -458,7 +460,7 @@ function startSession(uid) {
   sessionStorage.setItem(SESSION_KEY, uid);
 }
 
-// Hash any leftover plaintext passphrases and seed the demo account once.
+// Hash any leftover plaintext passphrases from older builds.
 async function ensureAccounts() {
   if (!cryptoReady()) {
     showAlert('login-error', true);
@@ -477,20 +479,6 @@ async function ensureAccounts() {
       delete account.pwd;
       changed = true;
     }
-  }
-  if (!localStorage.getItem('pele_seeded')) {
-    const exists = accounts.some(a => a.uid && a.uid.toLowerCase() === DEMO_UID);
-    if (!exists) {
-      const salt = randomSalt();
-      accounts.push({
-        name: 'Demo Analyst',
-        uid: DEMO_UID,
-        salt: salt,
-        hash: await hashPassword(DEMO_PASSPHRASE, salt)
-      });
-    }
-    localStorage.setItem('pele_seeded', '1');
-    changed = true;
   }
   if (changed) saveAccounts(accounts);
 }
@@ -708,16 +696,23 @@ async function doForgot() {
   await authReady;
   if (!cryptoReady()) return;
   const uid = document.getElementById('forgot-uid').value.trim();
+  const newPwd = document.getElementById('forgot-pwd').value;
   showAlert('forgot-error', false);
   showAlert('forgot-success', false);
 
   const accounts = getAccounts();
   const idx = accounts.findIndex(a => a.uid.toLowerCase() === uid.toLowerCase());
-  if (idx === -1) { showAlert('forgot-error', true); return; }
+  const forgotMsg = document.querySelector('#forgot-error').lastChild;
+  if (idx === -1) { forgotMsg.textContent = ' No account found with that Analyst ID.'; showAlert('forgot-error', true); return; }
+  if (newPwd.length < 8) {
+    showAlert('forgot-error', true);
+    forgotMsg.textContent = ' Choose a new passphrase of at least 8 characters.';
+    return;
+  }
 
   const salt = randomSalt();
   accounts[idx].salt = salt;
-  accounts[idx].hash = await hashPassword(DEMO_PASSPHRASE, salt);
+  accounts[idx].hash = await hashPassword(newPwd, salt);
   delete accounts[idx].pwd;
   saveAccounts(accounts);
   showAlert('forgot-success', true);

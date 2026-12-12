@@ -14,14 +14,11 @@ Open http://127.0.0.1:8080/index.html
 
 Use a local server rather than a `file://` address. Passphrase hashing uses the Web Crypto API, which browsers only expose in a secure context such as `http://localhost` or `http://127.0.0.1`.
 
-## Demo account
+## Accounts
 
 Demo only, no real authentication. Data stays in your browser.
 
-- Analyst ID: `REMOVED`
-- Passphrase: `REMOVED`
-
-The login page shows the same notice. On first visit the demo account is stored in `localStorage` under the existing `pele_accounts` key. The passphrase is a SHA-256 hash with a per account salt, not the passphrase itself. Accounts saved by older builds that still have a plaintext `pwd` field are hashed the next time the login page loads.
+There is no shared demo login. Open the login page, choose Register, and create your own analyst account. It is stored in `localStorage` under the `pele_accounts` key in your browser only. The passphrase is kept as a SHA-256 hash with a per account salt, not the passphrase itself. Accounts saved by older builds that still have a plaintext `pwd` field are hashed the next time the login page loads. Reset passphrase lets you set a new passphrase for an account stored in the same browser.
 
 A session flag in `sessionStorage` (`trias_session`) is set after sign in. `dashboard.html`, `soc.html`, `ir.html`, and `grc.html` send you back to `index.html` when that flag is missing. Log out clears the flag and leaves notes and other saved demo data in place.
 
@@ -47,7 +44,6 @@ SSO and the 2FA key screen are simulations. They do not contact an identity prov
 | --- | --- |
 | `pele_accounts` | Analyst accounts (salt and SHA-256 hash) |
 | `pele_remembered` | Analyst ID when Remember device is checked |
-| `pele_seeded` | Marks that the demo account has been created |
 | `trias_session` | Session flag in `sessionStorage` |
 | `pele_ir_checklist` | Shared six phase checklist for the dashboard and `ir.html` |
 | `pele_ir_notes` | Incident response notes |
