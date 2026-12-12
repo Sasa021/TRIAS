@@ -1,81 +1,89 @@
+# TRIAS
 
+TRIAS is a static HTML, CSS, and JavaScript security operations demo. It is a portfolio piece that puts a dashboard, a sample SOC queue, a governance risk and compliance workspace, and a six phase incident response checklist in one browser. Notes, risks, alerts, and checklist state stay in that browser. There is no build step and no backend.
 
-### Incident Response & Analysis Framework  
-**TRIAS** delivers a comprehensive incident response framework merging Security Operations Center (SOC) analysis, Governance, Risk, and Control (GRC) compliance and incident response into one unified platform managed by one administrator where all members of the security team can collaborate and pass on tasks to others whilst also doing thier respective work all in one system.
+## How to run locally
 
----
+From the repository root, start a local web server:
 
-## Objectives
-- Unified SOC analysis with GRC principles
-- Rapid threat detection with SIEM and monitoring tools
-- Ensure compliance with industry standards (ISO 27001, NIST)
-- Align incident handling with organizational governance policies
+```bash
+python3 -m http.server 8080
+```
 
----
+Open http://127.0.0.1:8080/index.html
 
-## Core Focus Areas
+Use a local server rather than a `file://` address. Passphrase hashing uses the Web Crypto API, which browsers only expose in a secure context such as `http://localhost` or `http://127.0.0.1`.
 
-### SOC Analysis  
-- Use of SIEM (Security Information and Event Management) tools  
-- Incident detection, investigation, and escalation  
-- Real-time monitoring and threat intelligence integration
+## Demo account
 
-### GRC Analysis  
-- Risk assessment and compliance audits  
-- Control frameworks (preventive, detective, corrective)  
-- Incident reporting aligned with regulatory requirements
+Demo only, no real authentication. Data stays in your browser.
 
-### Incident Response 
+- Analyst ID: `REMOVED`
+- Passphrase: `REMOVED`
 
-1. **Preparation**  
-   - Deploy SIEM solutions  
-   - Define GRC policies and incident playbooks
+The login page shows the same notice. On first visit the demo account is stored in `localStorage` under the existing `pele_accounts` key. The passphrase is a SHA-256 hash with a per account salt, not the passphrase itself. Accounts saved by older builds that still have a plaintext `pwd` field are hashed the next time the login page loads.
 
-2. **Identification**  
-   - Monitor logs and alerts (via SIEM)  
-   - Validate incidents against GRC standards
+A session flag in `sessionStorage` (`trias_session`) is set after sign in. `dashboard.html`, `soc.html`, `ir.html`, and `grc.html` send you back to `index.html` when that flag is missing. Log out clears the flag and leaves notes and other saved demo data in place.
 
-3. **Containment**  
-   - Isolate affected systems  
-   - Ensure governance controls are followed
+Remember device stores the analyst ID in `pele_remembered`. It does not store the passphrase and it does not skip the login check.
 
-4. **Eradication**  
-   - Remove threats and ensure control compliance
+SSO and the 2FA key screen are simulations. They do not contact an identity provider and they do not check a real authenticator.
 
-5. **Recovery**  
-   - Restore operations with governance checks
+## Pages
 
-6. **Lessons Learned**  
-   - Improve GRC and SOC processes
+| Page | What it shows |
+| --- | --- |
+| `index.html` | Login, account request, simulated SSO, simulated 2FA, passphrase reset |
+| `dashboard.html` | Alert summary, GRC summary, and the shared incident response checklist |
+| `soc.html` | Sample SIEM style alert queue, triage, MITRE ATT&CK coverage, and a notes board |
+| `grc.html` | Risk register, controls, audits, incident log, and a notes board |
+| `ir.html` | Six phase incident response checklist, escalations from SOC, and a notes board |
 
----
+`soc.html` is a demo queue. It does not connect to Microsoft Sentinel, Defender, or Entra ID. Those names are labels on sample alerts.
 
-## Tools & Integrations
-- **SIEM Platforms**: Splunk, ELK Stack, or similar
-- **Ticketing Systems**: Jira, ServiceNow
-- **Compliance Tools**: ISO 27001 audit frameworks
+## What the demo stores
 
----
+| Key | Used for |
+| --- | --- |
+| `pele_accounts` | Analyst accounts (salt and SHA-256 hash) |
+| `pele_remembered` | Analyst ID when Remember device is checked |
+| `pele_seeded` | Marks that the demo account has been created |
+| `trias_session` | Session flag in `sessionStorage` |
+| `pele_ir_checklist` | Shared six phase checklist for the dashboard and `ir.html` |
+| `pele_ir_notes` | Incident response notes |
+| `trias_grc_data` | GRC risks, controls, audits, and incidents |
+| `trias_grc_dashboard` | Compliance summary read by the dashboard |
+| `trias_grc_notes` | GRC notes |
+| `trias_soc_data` | SOC alert queue, including triage notes, verdicts, and linked risk ids |
+| `trias_soc_notes` | SOC notes board |
+| `trias_soc_dashboard` | Open alerts, critical and high open, mean time to triage, true positive rate, and the five newest open alerts |
+| `trias_soc_escalations` | Alerts escalated from SOC to incident response |
 
-## Compliance & Standards
-- ISO 27001
-- NIST SP 800-61
-- GDPR / Industry-specific regulations
-- POPIA- South AFrican Legislation
+Checklist checks use the same phase and item indexes on the dashboard and the incident response page. The dashboard also reads `trias_grc_data` for the risk list and framework bars, reads `trias_grc_dashboard` for the compliance figure, polls every few seconds, and listens for `storage` events from another tab.
 
----
+The same polling and `storage` listener reads `trias_soc_dashboard` for the alert count, mean time to triage, and alert queue. Until that key exists, those dashboard fields stay on the built in sample figures.
 
-## Contribution
-We welcome contributions from both SOC and GRC professionals to enhance the framework.
+Escalating an alert sets its status to Escalated, appends a record to `trias_soc_escalations`, and adds an incident to `trias_grc_data.incidents` when that object is already saved. The incident uses the existing GRC shape (`id`, `title`, `sev`, `type`, `reg`, `owner`, `status`, `ts`) plus `socAlertId`. If the GRC object is not saved yet, `grc.html` copies the escalation into the incident log the next time that page loads. `ir.html` lists the same escalations under Escalated from SOC, with a link back to the alert. An alert can also store a `riskId` chosen from `trias_grc_data.risks`. Reset demo data on the SOC page restores the sample queue and removes those SOC escalations from IR and GRC. It does not remove other GRC incidents.
 
----
+## What this demo does not do
+
+- It does not connect to a SIEM, a ticketing system, or an identity provider.
+- It does not ingest live alerts or telemetry.
+- It does not perform real authentication, SSO, or two factor verification.
+- The threat chart and alert volume chart on the dashboard stay sample figures.
+- The alert count, mean time to triage, and alert queue on the dashboard are sample figures until `soc.html` has been opened in this browser. After that they follow `trias_soc_dashboard`.
+- SOC, IR, and GRC records stay in this browser. Escalating an alert does not open a ticket anywhere else.
+
+The screens mention ISO 27001, NIST, POPIA, and CIS Controls as labels on sample compliance content. TRIAS does not assess or certify against those standards.
+
+## Roadmap
+
+- Real telemetry loaded from Sentinel exports
 
 ## License
-This project is for educational and organizational use.
 
----
+TRIAS is covered by the Mozilla Public License, version 2.0. The full license text is in the `LICENSE` file. You can obtain a copy of the MPL 2.0 at https://mozilla.org/MPL/2.0/.
 
 ## Author
-Mosa Mofokeng is an ISC2 member with a CC certification and a Microsoft/Nemisa SC-200 certification. A young individual with the love for Cybersecurity and constant innovation.
 
-Developed for teams/organizations/companies.
+Mosa Mofokeng, cybersecurity analyst, Cape Town. Microsoft Certified Security Operations Analyst (SC-200). LinkedIn: linkedin.com/in/mosa-m-159919264

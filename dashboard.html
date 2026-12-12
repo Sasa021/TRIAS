@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TRIAS — Proactive SOC + GRC Framework</title>
+<title>TRIAS: Proactive SOC + GRC Framework</title>
+<script>
+if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
+</script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -79,7 +82,7 @@
     padding: 11px 24px; font-size: 13px;
     color: rgba(255,255,255,0.55); cursor: pointer;
     transition: all 0.15s; letter-spacing: 0.3px;
-    border-left: 3px solid transparent;
+    border-left: 3px solid transparent; text-decoration: none;
   }
 
   .nav-item i { font-size: 16px; }
@@ -139,6 +142,15 @@
     animation: pulse 2s ease-in-out infinite;
   }
 
+  .topbar-actions { display:flex; align-items:center; gap:10px; }
+  .logout-btn {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:6px 12px; border:1px solid var(--border); border-radius:20px;
+    background:#fff; color:var(--text-secondary); font-size:12px;
+    font-family:inherit; cursor:pointer;
+  }
+  .logout-btn:hover { border-color:var(--early); color:var(--calm); }
+
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
 
   /* STAT CARDS */
@@ -190,9 +202,11 @@
   .atbl tr:last-child td { border-bottom: none; }
 
   .sev { display:inline-block; font-size:9px; font-weight:700; padding:3px 8px; border-radius:4px; font-family:'Space Mono',monospace; letter-spacing:0.5px; }
-  .s-crit { background:#fde8e8; color:#9b1c1c; }
-  .s-high { background:#fef3c7; color:#92400e; }
+  .s-crit { background:#FADBD8; color:#C0392B; }
+  .s-high { background:#FDEBD0; color:#CA6F1E; }
   .s-med { background:var(--pistage); color:var(--calm); }
+  .s-low { background:var(--evergreen); color:var(--resting); }
+  .s-info { background:#fff; color:var(--text-muted); border:1px solid var(--border); }
 
   .a-name { color:var(--text-primary); }
   .a-time { font-family:'Space Mono',monospace; font-size:11px; color:var(--text-muted); }
@@ -231,7 +245,7 @@
   .b-mo { font-size:10px; color:var(--text-muted); }
 
   /* IR */
-  .ir-phases { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:14px; }
+  .ir-phases { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
   .ir-phase { background:var(--pistage); border-radius:10px; padding:13px 8px; text-align:center; cursor:pointer; border:1.5px solid transparent; transition:all 0.15s; }
   .ir-phase:hover,.ir-phase.active { border-color:var(--early); background:#fff; box-shadow:0 2px 12px rgba(50,77,62,0.15); }
   .ir-phase i { font-size:20px; color:var(--calm); display:block; margin-bottom:5px; }
@@ -270,7 +284,7 @@
   <nav class="nav">
     <div class="nav-section">Main</div>
     <div class="nav-item active" onclick="setNav(this)"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
-    <div class="nav-item" onclick="setNav(this)"><i class="ti ti-radar"></i>SOC Analysis</div>
+    <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis</a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
     <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response</a>
     <div class="nav-section">Insights</div>
@@ -310,23 +324,25 @@
       <div class="page-title">TRIAS</div>
       <div class="page-sub">Proactive SOC + GRC Incident Response Framework</div>
     </div>
-    <div class="status-pill"><div class="pulse"></div>All systems nominal</div>
+    <div class="topbar-actions">
+      <div class="status-pill"><div class="pulse"></div>All systems nominal</div>
+      <button type="button" class="logout-btn" onclick="triasLogout()">Log out</button>
+    </div>
   </div>
-
   <!-- STAT CARDS -->
   <div class="stat-cards">
     <div class="stat-card sc1">
-      <div><div class="sc-label">Active Alerts</div><div class="sc-val">7</div><div class="sc-delta">↑ 2 since last shift</div></div>
+      <div><div class="sc-label">Active Alerts</div><div class="sc-val" id="dash-open-alerts">7</div><div class="sc-delta" id="dash-open-delta">Sample until the SOC page is opened</div></div>
       <div class="sc-icon"><i class="ti ti-alert-triangle"></i></div>
       <div class="sc-bg"></div>
     </div>
     <div class="stat-card sc2">
-      <div><div class="sc-label">Compliance Score</div><div class="sc-val">87%</div><div class="sc-delta">↑ 3% vs last quarter</div></div>
+      <div><div class="sc-label">Compliance Score</div><div class="sc-val" id="dash-compliance-score">87%</div><div class="sc-delta" id="dash-compliance-delta">Sample until GRC data is saved in this browser</div></div>
       <div class="sc-icon"><i class="ti ti-shield-check"></i></div>
       <div class="sc-bg"></div>
     </div>
     <div class="stat-card sc3">
-      <div><div class="sc-label">Mean Time to Respond</div><div class="sc-val">14m</div><div class="sc-delta">Target: &lt;10 min</div></div>
+      <div><div class="sc-label">Mean Time to Triage</div><div class="sc-val" id="dash-mttr">14m</div><div class="sc-delta" id="dash-mttr-delta">Sample until the SOC page is opened</div></div>
       <div class="sc-icon"><i class="ti ti-clock"></i></div>
       <div class="sc-bg"></div>
     </div>
@@ -336,17 +352,17 @@
   <div class="row row-32">
     <div class="card">
       <div class="card-hdr">
-        <div><div class="card-title">Live Alert Queue</div><div class="card-sub-text">SIEM · real-time monitoring</div></div>
-        <span class="badge">LIVE</span>
+        <div><div class="card-title">Alert Queue</div><div class="card-sub-text" id="dash-alert-sub">Sample figures until the SOC page is opened in this browser</div></div>
+        <span class="badge" id="dash-alert-badge">DEMO</span>
       </div>
       <table class="atbl">
         <thead><tr><th>Severity</th><th>Alert</th><th>Source</th><th>Time</th></tr></thead>
-        <tbody>
-          <tr><td><span class="sev s-crit">CRITICAL</span></td><td class="a-name">Lateral movement — 192.168.1.42</td><td class="a-src">Endpoint</td><td class="a-time">09:14</td></tr>
-          <tr><td><span class="sev s-high">HIGH</span></td><td class="a-name">Privilege escalation — svc_admin</td><td class="a-src">IAM</td><td class="a-time">08:57</td></tr>
-          <tr><td><span class="sev s-high">HIGH</span></td><td class="a-name">Anomalous outbound — 4.3 GB exfil</td><td class="a-src">Network</td><td class="a-time">08:33</td></tr>
-          <tr><td><span class="sev s-med">MEDIUM</span></td><td class="a-name">Brute force — SSH threshold exceeded</td><td class="a-src">Firewall</td><td class="a-time">07:50</td></tr>
-          <tr><td><span class="sev s-med">MEDIUM</span></td><td class="a-name">USB storage — HR workstation</td><td class="a-src">DLP</td><td class="a-time">07:22</td></tr>
+        <tbody id="dash-alert-body">
+          <tr><td><span class="sev s-crit">CRITICAL</span></td><td class="a-name">Lateral movement: 192.168.1.42</td><td class="a-src">Endpoint</td><td class="a-time">09:14</td></tr>
+          <tr><td><span class="sev s-high">HIGH</span></td><td class="a-name">Privilege escalation: svc_admin</td><td class="a-src">IAM</td><td class="a-time">08:57</td></tr>
+          <tr><td><span class="sev s-high">HIGH</span></td><td class="a-name">Anomalous outbound: 4.3 GB exfil</td><td class="a-src">Network</td><td class="a-time">08:33</td></tr>
+          <tr><td><span class="sev s-med">MEDIUM</span></td><td class="a-name">Brute force: SSH threshold exceeded</td><td class="a-src">Firewall</td><td class="a-time">07:50</td></tr>
+          <tr><td><span class="sev s-med">MEDIUM</span></td><td class="a-name">USB storage: HR workstation</td><td class="a-src">DLP</td><td class="a-time">07:22</td></tr>
         </tbody>
       </table>
     </div>
@@ -357,7 +373,7 @@
       <div class="comp-item"><div class="comp-hdr"><span class="comp-label">NIST CSF</span><span class="comp-pct" id="dash-nist">83%</span></div><div class="bar-track"><div class="bar-fill f2" id="dash-nist-bar" style="width:83%"></div></div></div>
       <div class="comp-item"><div class="comp-hdr"><span class="comp-label">POPIA</span><span class="comp-pct" id="dash-popia">76%</span></div><div class="bar-track"><div class="bar-fill f3" id="dash-popia-bar" style="width:76%"></div></div></div>
       <div class="comp-item"><div class="comp-hdr"><span class="comp-label">CIS Controls v8</span><span class="comp-pct" id="dash-cis">69%</span></div><div class="bar-track"><div class="bar-fill f4" id="dash-cis-bar" style="width:69%"></div></div></div>
-      <div style="margin-top:16px"><div class="card-title" style="font-size:13px;margin-bottom:10px">Risk Register</div><div id="dash-risk-register">
+      <div style="margin-top:16px"><div class="card-title" style="font-size:13px;margin-bottom:10px">Risk Register <span id="dash-open-risks" style="font-weight:500;color:var(--text-muted);font-size:11px"></span></div><div id="dash-risk-register">
         <div class="risk-row"><span class="r-dot dr"></span><span class="r-name">Third-party vendor access</span><span class="r-score">8.4</span></div>
         <div class="risk-row"><span class="r-dot dr"></span><span class="r-name">Unpatched legacy systems</span><span class="r-score">7.9</span></div>
         <div class="risk-row"><span class="r-dot da"></span><span class="r-name">Insider threat exposure</span><span class="r-score">6.1</span></div>
@@ -415,9 +431,11 @@
       <div class="card-hdr"><div><div class="card-title">Incident Response Phases</div><div class="card-sub-text">Select a phase to view checklist</div></div></div>
       <div class="ir-phases">
         <div class="ir-phase active" onclick="selectPhase(0,this)"><i class="ti ti-settings"></i><div class="ir-num">01</div><div class="ir-name">Prep</div></div>
-        <div class="ir-phase" onclick="selectPhase(1,this)"><i class="ti ti-eye"></i><div class="ir-num">02</div><div class="ir-name">Detect</div></div>
+        <div class="ir-phase" onclick="selectPhase(1,this)"><i class="ti ti-eye"></i><div class="ir-num">02</div><div class="ir-name">Identify</div></div>
         <div class="ir-phase" onclick="selectPhase(2,this)"><i class="ti ti-lock"></i><div class="ir-num">03</div><div class="ir-name">Contain</div></div>
-        <div class="ir-phase" onclick="selectPhase(3,this)"><i class="ti ti-heart-rate-monitor"></i><div class="ir-num">04</div><div class="ir-name">Recover</div></div>
+        <div class="ir-phase" onclick="selectPhase(3,this)"><i class="ti ti-shield-x"></i><div class="ir-num">04</div><div class="ir-name">Eradicate</div></div>
+        <div class="ir-phase" onclick="selectPhase(4,this)"><i class="ti ti-heart-rate-monitor"></i><div class="ir-num">05</div><div class="ir-name">Recover</div></div>
+        <div class="ir-phase" onclick="selectPhase(5,this)"><i class="ti ti-book"></i><div class="ir-num">06</div><div class="ir-name">Lessons</div></div>
       </div>
       <div id="checklist"></div>
     </div>
@@ -430,13 +448,7 @@
 
       <div style="margin-top:18px">
         <div class="card-title" style="font-size:13px;margin-bottom:10px">About the Author</div>
-        <div class="about-text">Microsoft Certified Security Operations Analyst with experience across cybersecurity, GRC, policy, and strategic communications. Currently studying Political Science and Industrial Psychology at UWC. Based in Cape Town, South Africa.</div>
-        <div class="tag-row">
-          <span class="badge">MWR CyberSec</span>
-          <span class="badge">UWC</span>
-          <span class="badge">Y20 G20</span>
-          <span class="badge">Silulo Foundation</span>
-        </div>
+        <div class="about-text">Mosa Mofokeng, cybersecurity analyst, Cape Town. Microsoft Certified Security Operations Analyst (SC-200).</div>
       </div>
     </div>
   </div>
@@ -444,14 +456,57 @@
 
 <script>
 const phases = [
-  { items:[{t:"IRP documented and version-controlled",done:true},{t:"SIEM playbooks reviewed and updated",done:true},{t:"On-call rota and escalation matrix confirmed",done:true},{t:"Tabletop exercise completed this quarter",done:false},{t:"Threat intelligence feeds integrated",done:false}] },
-  { items:[{t:"Alert triaged and severity assigned",done:false},{t:"IOCs extracted and cross-referenced",done:false},{t:"Affected assets and blast radius identified",done:false},{t:"Initial stakeholder notification sent",done:false},{t:"Evidence preserved — log capture initiated",done:false}] },
-  { items:[{t:"Short-term containment applied (network isolation)",done:false},{t:"Compromised credentials rotated",done:false},{t:"Forensic image captured before remediation",done:false},{t:"Long-term containment strategy approved",done:false},{t:"Communication to affected teams dispatched",done:false}] },
-  { items:[{t:"Systems restored from verified clean backup",done:false},{t:"Patch or fix validated in staging",done:false},{t:"Monitoring intensified post-restoration",done:false},{t:"Post-incident review scheduled",done:false},{t:"Lessons learned documented in ITSM",done:false}] }
+  { items:[
+    {t:'Deploy SIEM solutions across all endpoints and network segments'},
+    {t:'Define GRC policies and incident classification criteria'},
+    {t:'Create and version-control incident response playbooks'},
+    {t:'Establish on-call rota and escalation matrix'},
+    {t:'Schedule quarterly tabletop IR exercises'},
+    {t:'Integrate threat intelligence feeds into SIEM'}
+  ]},
+  { items:[
+    {t:'Monitor logs and alerts continuously via SIEM dashboard'},
+    {t:'Validate incidents against GRC compliance standards'},
+    {t:'Triage alert and assign severity: CRITICAL / HIGH / MEDIUM'},
+    {t:'Extract and cross-reference Indicators of Compromise (IOCs)'},
+    {t:'Identify affected assets and map the blast radius'},
+    {t:'Initiate evidence preservation: begin log capture'}
+  ]},
+  { items:[
+    {t:'Isolate affected systems via network segmentation'},
+    {t:'Ensure governance controls are followed throughout containment'},
+    {t:'Rotate all compromised credentials immediately'},
+    {t:'Capture forensic image before any remediation begins'},
+    {t:'Apply short-term containment strategy (network isolation)'},
+    {t:'Dispatch communication to affected teams and stakeholders'}
+  ]},
+  { items:[
+    {t:'Remove all malicious artefacts, malware and persistence mechanisms'},
+    {t:'Ensure control compliance is verified and restored post-removal'},
+    {t:'Patch all exploited vulnerabilities across affected systems'},
+    {t:'Validate eradication with SIEM: confirm no residual IOCs remain'},
+    {t:'Reset all affected accounts, API keys and service credentials'}
+  ]},
+  { items:[
+    {t:'Restore operations with governance checks from verified clean backup'},
+    {t:'Apply governance checks before restoring each individual system'},
+    {t:'Validate patched fix in staging environment before production'},
+    {t:'Intensify SIEM monitoring post-restoration for 72 hours minimum'},
+    {t:'Confirm all POPIA and regulatory notification deadlines are met'},
+    {t:'Schedule post-incident review within 5 business days'}
+  ]},
+  { items:[
+    {t:'Improve GRC and SOC processes based on gaps identified during IR'},
+    {t:'Update SOC monitoring rules and detection playbooks'},
+    {t:'Document full timeline, decisions and outcomes in ITSM'},
+    {t:'Update threat intelligence feeds with new IOCs and TTPs'},
+    {t:'Present findings and recommendations to stakeholders'},
+    {t:'Schedule follow-up tabletop exercise based on incident type'}
+  ]}
 ];
 
 let cur = 0;
-let states = phases.map(p => p.items.map(i => i.done));
+let states = phases.map(p => p.items.map(function () { return false; }));
 
 const IR_KEY = 'pele_ir_checklist';
 
@@ -473,13 +528,27 @@ function saveIRStates() {
   localStorage.setItem(IR_KEY, JSON.stringify(obj));
 }
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function render() {
   document.getElementById('checklist').innerHTML = states[cur].map((done,i) =>
     `<div class="chk${done?' done':''}" onclick="toggle(${i})">
       <div class="chk-circle"><i class="ti ti-check"></i></div>
-      <span>${phases[cur].items[i].t}</span>
+      <span>${escapeHtml(phases[cur].items[i].t)}</span>
     </div>`
   ).join('');
+}
+
+function triasLogout() {
+  sessionStorage.removeItem('trias_session');
+  window.location.href = 'index.html';
 }
 
 function toggle(i) {
@@ -504,17 +573,41 @@ render();
 
 // ── LIVE GRC SYNC FROM grc.html ──────────────────────────
 var GRC_DATA_KEY = 'trias_grc_data';
+var GRC_DASH_KEY = 'trias_grc_dashboard';
 var FW_MAP = {ISO:0.91, NIST:0.83, POPIA:0.76, CIS:0.69};
+
+function applyGrcSummary(summary) {
+  if (!summary || typeof summary !== 'object') return;
+  var scoreEl = document.getElementById('dash-compliance-score');
+  var deltaEl = document.getElementById('dash-compliance-delta');
+  var openEl = document.getElementById('dash-open-risks');
+  if (scoreEl && typeof summary.compliance === 'number') {
+    scoreEl.textContent = summary.compliance + '%';
+  }
+  if (deltaEl && typeof summary.compliance === 'number') {
+    deltaEl.textContent = 'From the GRC workspace in this browser';
+  }
+  if (openEl && typeof summary.openRisks === 'number') {
+    openEl.textContent = summary.openRisks + ' open';
+  }
+}
 
 function syncGRCDashboard() {
   try {
+    var summary = null;
+    var summaryRaw = localStorage.getItem(GRC_DASH_KEY);
+    if (summaryRaw) {
+      summary = JSON.parse(summaryRaw);
+      applyGrcSummary(summary);
+    }
+
     var raw = localStorage.getItem(GRC_DATA_KEY);
     if (!raw) return;
     var D = JSON.parse(raw);
+    var controls = Array.isArray(D.controls) ? D.controls : [];
+    var passing = controls.filter(function(c){ return c.status === 'pass'; }).length;
+    var total   = controls.length;
 
-    // ── Compliance framework bars ──
-    var passing = D.controls.filter(function(c){ return c.status === 'pass'; }).length;
-    var total   = D.controls.length;
     if (total > 0) {
       var keys = {ISO:'dash-iso', NIST:'dash-nist', POPIA:'dash-popia', CIS:'dash-cis'};
       var bars = {ISO:'dash-iso-bar', NIST:'dash-nist-bar', POPIA:'dash-popia-bar', CIS:'dash-cis-bar'};
@@ -525,40 +618,127 @@ function syncGRCDashboard() {
         if (el)  el.textContent  = adj + '%';
         if (bar) bar.style.width = adj + '%';
       });
+      if (!summary) {
+        var scoreEl = document.getElementById('dash-compliance-score');
+        var deltaEl = document.getElementById('dash-compliance-delta');
+        if (scoreEl) scoreEl.textContent = Math.round((passing/total)*100) + '%';
+        if (deltaEl) deltaEl.textContent = 'From the GRC workspace in this browser';
+      }
     }
 
-    // ── Risk register ──
     var rr = document.getElementById('dash-risk-register');
-    if (rr && D.risks) {
+    if (rr && Array.isArray(D.risks)) {
       var ragClass = function(score) {
-        return score >= 16 ? 'dr' : score >= 9 ? 'dr' : score >= 4 ? 'da' : 'dg';
+        return score >= 9 ? 'dr' : score >= 4 ? 'da' : 'dg';
       };
       var topRisks = D.risks
         .filter(function(r){ return !r.treated; })
         .sort(function(a,b){ return (b.like*b.impact) - (a.like*a.impact); })
         .slice(0, 4);
       rr.innerHTML = topRisks.length === 0
-        ? '<div style="font-size:11px;color:var(--muted);padding:8px 0">No open risks</div>'
+        ? '<div style="font-size:11px;color:var(--text-muted);padding:8px 0">No open risks</div>'
         : topRisks.map(function(r) {
             var score = r.like * r.impact;
+            var name = String(r.name || '');
+            var shown = name.length > 38 ? name.substring(0, 38) + '...' : name;
             return '<div class="risk-row">' +
               '<span class="r-dot ' + ragClass(score) + '"></span>' +
-              '<span class="r-name">' + r.name.substring(0, 38) + (r.name.length > 38 ? '...' : '') + '</span>' +
+              '<span class="r-name">' + escapeHtml(shown) + '</span>' +
               '<span class="r-score" style="color:' + (score>=9?'#C0392B':score>=4?'#CA6F1E':'var(--early)') + '">' + score + '</span>' +
             '</div>';
           }).join('');
     }
-
-    // ── Overall compliance stat card ──
-    var overallPct = total ? Math.round((passing/total)*100) : 0;
-    var statEl = document.querySelector('.comp-pct');
-    if (statEl) statEl.textContent = overallPct + '%';
-
   } catch(e) { console.log('GRC sync error:', e); }
 }
 
+var SOC_DASH_KEY = 'trias_soc_dashboard';
+var socFallback = null;
+
+function dashSevClass(sev) {
+  if (sev === 'Critical') return 's-crit';
+  if (sev === 'High') return 's-high';
+  if (sev === 'Medium') return 's-med';
+  if (sev === 'Low') return 's-low';
+  return 's-info';
+}
+
+function formatHm(ts) {
+  var d = new Date(ts);
+  if (isNaN(d.getTime())) return '';
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function formatMttt(mins) {
+  if (mins == null || mins !== mins) return 'n/a';
+  mins = Math.max(0, Math.round(Number(mins)));
+  if (mins < 60) return mins + 'm';
+  var hours = Math.floor(mins / 60);
+  var rest = mins % 60;
+  return rest ? hours + 'h ' + rest + 'm' : hours + 'h';
+}
+
+function syncSocDashboard() {
+  var countEl = document.getElementById('dash-open-alerts');
+  var deltaEl = document.getElementById('dash-open-delta');
+  var mttrEl = document.getElementById('dash-mttr');
+  var mttrDelta = document.getElementById('dash-mttr-delta');
+  var body = document.getElementById('dash-alert-body');
+  var sub = document.getElementById('dash-alert-sub');
+  if (!countEl || !body) return;
+  if (!socFallback) {
+    socFallback = {
+      count: countEl.textContent,
+      delta: deltaEl.textContent,
+      mttr: mttrEl.textContent,
+      mttrDelta: mttrDelta.textContent,
+      body: body.innerHTML,
+      sub: sub.textContent
+    };
+  }
+  var summary = null;
+  try { summary = JSON.parse(localStorage.getItem(SOC_DASH_KEY) || 'null'); } catch (e) {}
+  if (!summary || typeof summary !== 'object' || !Array.isArray(summary.latest)) {
+    countEl.textContent = socFallback.count;
+    deltaEl.textContent = socFallback.delta;
+    mttrEl.textContent = socFallback.mttr;
+    mttrDelta.textContent = socFallback.mttrDelta;
+    body.innerHTML = socFallback.body;
+    sub.textContent = socFallback.sub;
+    return;
+  }
+  countEl.textContent = String(summary.openAlerts == null ? 0 : summary.openAlerts);
+  deltaEl.textContent = String(summary.criticalHigh == null ? 0 : summary.criticalHigh) + ' critical or high still open';
+  mttrEl.textContent = formatMttt(summary.mttt);
+  mttrDelta.textContent = 'Mean time to triage from the SOC workspace';
+  sub.textContent = 'Open alerts from the SOC workspace in this browser';
+  var latest = summary.latest.slice(0, 5);
+  if (!latest.length) {
+    body.innerHTML = '<tr><td colspan="4" class="a-src">No open alerts in the SOC workspace</td></tr>';
+    return;
+  }
+  body.innerHTML = latest.map(function(alert) {
+    return '<tr><td><span class="sev ' + dashSevClass(alert && alert.severity) + '">' +
+      escapeHtml(String((alert && alert.severity) || '').toUpperCase()) + '</span></td>' +
+      '<td class="a-name">' + escapeHtml(alert && alert.title) + '</td>' +
+      '<td class="a-src">' + escapeHtml(alert && alert.source) + '</td>' +
+      '<td class="a-time">' + escapeHtml(formatHm(alert && alert.ts)) + '</td></tr>';
+  }).join('');
+}
+
 syncGRCDashboard();
-setInterval(syncGRCDashboard, 5000);
+syncSocDashboard();
+setInterval(function() {
+  syncGRCDashboard();
+  syncSocDashboard();
+}, 5000);
+window.addEventListener('storage', function (event) {
+  if (!event.key || event.key === GRC_DATA_KEY || event.key === GRC_DASH_KEY) syncGRCDashboard();
+  if (!event.key || event.key === IR_KEY) {
+    loadIRStates();
+    render();
+  }
+  if (!event.key || event.key === SOC_DASH_KEY || event.key === 'trias_soc_data') syncSocDashboard();
+});
 </script>
 </body>
 </html>
