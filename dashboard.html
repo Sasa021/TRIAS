@@ -185,6 +185,13 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
   .row-32 { grid-template-columns: 1.5fr 1fr; }
   .row-half { grid-template-columns: 1fr 1fr; }
 
+  #statistics, #settings { scroll-margin-top: 20px; }
+  html { scroll-behavior: smooth; }
+  .demo-settings { margin-top:18px; padding-top:16px; border-top:1px solid var(--border); }
+  .reset-btn { margin-top:10px; display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border:1px solid var(--border); border-radius:20px; background:#fff; color:var(--calm); font-size:12px; font-family:inherit; cursor:pointer; }
+  .reset-btn:hover { border-color:var(--early); background:var(--bg); }
+  .reset-msg { font-size:11px; color:var(--early); margin-top:8px; min-height:14px; }
+
   /* CARD */
   .card { background: var(--card); border-radius: 13px; padding: 20px; border: 1px solid var(--border); }
 
@@ -269,6 +276,21 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 
   ::-webkit-scrollbar { width:5px; }
   ::-webkit-scrollbar-thumb { background:var(--evergreen); border-radius:2px; }
+
+/* Smaller screens: stack the sidebar above the content */
+@media (max-width: 900px) {
+  body { flex-direction: column; }
+  .sidebar { position: static; width: 100%; min-width: 0; }
+  .main { margin-left: 0; width: 100%; min-width: 0; padding: 18px 16px; }
+  .topbar { flex-wrap: wrap; gap: 10px; }
+}
+@media (max-width: 640px) {
+  .stat-cards, .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .row-32, .row-half { grid-template-columns: minmax(0, 1fr); }
+  .sidebar-footer .world-map { display: none; }
+}
 </style>
 </head>
 <body>
@@ -285,23 +307,22 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 
   <nav class="nav">
     <div class="nav-section">Main</div>
-    <div class="nav-item active" onclick="setNav(this)"><i class="ti ti-layout-dashboard"></i>Dashboard</div>
+    <a class="nav-item active" href="dashboard.html"><i class="ti ti-layout-dashboard"></i>Dashboard</a>
     <a class="nav-item" href="soc.html"><i class="ti ti-radar"></i>SOC Analysis<span class="nav-badge" data-soc-open hidden></span></a>
     <a class="nav-item" href="grc.html"><i class="ti ti-file-certificate"></i>GRC Compliance</a>
     <a class="nav-item" href="ir.html"><i class="ti ti-first-aid-kit"></i>Incident Response<span class="nav-badge" data-ir-open hidden></span></a>
     <div class="nav-section">Insights</div>
-    <div class="nav-item" onclick="setNav(this)"><i class="ti ti-chart-bar"></i>Statistics</div>
-    <div class="nav-item" onclick="setNav(this)"><i class="ti ti-settings"></i>Settings</div>
+    <a class="nav-item" href="#statistics"><i class="ti ti-chart-bar"></i>Statistics</a>
+    <a class="nav-item" href="#settings"><i class="ti ti-settings"></i>Settings</a>
   </nav>
 
   <div class="sidebar-footer">
     <div class="active-users-label">Active Analysts</div>
     <div class="avatar-stack">
-      <div class="mini-av" style="background:#324D3E">M</div>
-      <div class="mini-av" style="background:#728A6E">T</div>
-      <div class="mini-av" style="background:#728A6E">A</div>
-      <div class="mini-av" style="background:#8EA48B">R</div>
-      <div class="av-count">+4</div>
+      <div class="mini-av" style="background:#324D3E" title="Mosa Mofokeng">M</div>
+      <div class="mini-av" style="background:#728A6E" title="Thabo">T</div>
+      <div class="mini-av" style="background:#728A6E" title="Amara">A</div>
+      <div class="mini-av" style="background:#8EA48B" title="Riya">R</div>
     </div>
     <svg class="world-map" viewBox="0 0 180 80">
       <g fill="none" stroke="#8EA48B" stroke-width="0.6">
@@ -385,7 +406,7 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
   </div>
 
   <!-- ROW 2 -->
-  <div class="row row-half">
+  <div class="row row-half" id="statistics">
     <div class="card">
       <div class="card-hdr"><div><div class="card-title">Threat Distribution</div><div class="card-sub-text">By MITRE ATT&CK tactic</div></div></div>
       <div class="donut-wrap">
@@ -451,6 +472,13 @@ if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
       <div style="margin-top:18px">
         <div class="card-title" style="font-size:13px;margin-bottom:10px">About the Author</div>
         <div class="about-text">Mosa Mofokeng, cybersecurity analyst, Cape Town. Microsoft Certified Security Operations Analyst (SC-200).</div>
+      </div>
+
+      <div class="demo-settings" id="settings">
+        <div class="card-title" style="font-size:13px;margin-bottom:6px"><i class="ti ti-settings"></i> Demo Settings</div>
+        <div class="about-text">All SOC, GRC and incident response changes are saved in this browser only. Reset puts the sample alerts, risks, controls, audits, incidents, checklists and notes back to their starting state. Your analyst account stays.</div>
+        <button type="button" class="reset-btn" id="reset-demo-btn" onclick="resetDemoData()"><i class="ti ti-refresh"></i> Reset demo data</button>
+        <div class="reset-msg" id="reset-demo-msg" role="status" aria-live="polite"></div>
       </div>
     </div>
   </div>
@@ -564,11 +592,6 @@ loadIRStates();
 function selectPhase(n, el) {
   document.querySelectorAll('.ir-phase').forEach(e => e.classList.remove('active'));
   el.classList.add('active'); cur = n; render();
-}
-
-function setNav(el) {
-  document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
-  el.classList.add('active');
 }
 
 render();
@@ -731,6 +754,20 @@ TriasStore.subscribe(IR_KEY, function () {
   render();
 });
 TriasStore.subscribe([SOC_DASH_KEY, TriasStore.KEYS.soc], syncSocDashboard);
+
+function resetDemoData() {
+  var msg = document.getElementById('reset-demo-msg');
+  if (!window.confirm('Reset all SOC, GRC and incident response demo data in this browser?')) return;
+  try {
+    var K = TriasStore.KEYS;
+    [K.soc, K.socNotes, K.socDash, K.esc, K.grc, K.grcNotes, K.grcDash, K.ir, K.irNotes].forEach(function (key) {
+      localStorage.removeItem(key);
+    });
+    window.location.reload();
+  } catch (e) {
+    if (msg) msg.textContent = 'Could not reset demo data in this browser.';
+  }
+}
 </script>
 </body>
 </html>
