@@ -46,11 +46,17 @@ SSO and the 2FA key screen are simulations. They do not contact an identity prov
 | --- | --- |
 | `index.html` | Login, account request, simulated SSO, simulated 2FA, passphrase reset |
 | `dashboard.html` | Alert summary, GRC summary, the shared incident response checklist, and Demo Settings with a Reset demo data button. The Statistics and Settings sidebar items jump to the charts and to Demo Settings |
-| `soc.html` | Sample SIEM style alert queue in three tabs (Alert Queue, Triage, MITRE Coverage), a SOC Sections group in the sidebar, and a notes board. Deep links: `#queue`, `#triage`, `#mitre` and `#alert-<id>` |
+| `soc.html` | Sample SIEM style alert queue in three tabs (Alert Queue, Triage, MITRE Coverage), an Import Sentinel export control, a SOC Sections group in the sidebar, and a notes board. Deep links: `#queue`, `#triage`, `#mitre` and `#alert-<id>` |
 | `grc.html` | Risk register, controls, audits, incident log, and a notes board |
 | `ir.html` | Six phase incident response checklist, escalations from SOC, and a notes board |
 
-`soc.html` is a demo queue. It does not connect to Microsoft Sentinel, Defender, or Entra ID. Those names are labels on sample alerts.
+`soc.html` is a demo queue. It does not connect to Microsoft Sentinel, Defender, or Entra ID. Those names are labels on sample alerts, unless you import an export file you downloaded yourself (see below).
+
+## Import a Sentinel export
+
+The SOC page can load real incidents from a Microsoft Sentinel export. Run the KQL query in [docs/sentinel-import.md](docs/sentinel-import.md), export the result as CSV, then choose **Import Sentinel export** on the SOC page. The file is read in your browser with FileReader and is saved only in that browser's local storage. It is never uploaded, and the repository must never contain a real export. Git ignores a local `sentinel-exports/` folder for your own files. **Reset demo data** on the SOC page brings the sample queue back.
+
+A simulated sample file with fictional data is in [docs/sentinel-sample/](docs/sentinel-sample/). To check the parser against it, run `node tests/sentinel-import.test.js`.
 
 ## What the demo stores
 
@@ -64,7 +70,7 @@ SSO and the 2FA key screen are simulations. They do not contact an identity prov
 | `trias_grc_data` | GRC risks, controls, audits, and incidents |
 | `trias_grc_dashboard` | Compliance summary read by the dashboard |
 | `trias_grc_notes` | GRC notes |
-| `trias_soc_data` | SOC alert queue, including triage notes, verdicts, and linked risk ids |
+| `trias_soc_data` | SOC alert queue, including triage notes, verdicts, and linked risk ids. Imported Sentinel alerts are stored here too, with ids that start with `SEN-` |
 | `trias_soc_notes` | SOC notes board |
 | `trias_soc_dashboard` | Open alerts, critical and high open, mean time to triage, true positive rate, and the five newest open alerts |
 | `trias_soc_escalations` | Alerts escalated from SOC to incident response, with a response status (open, investigating or resolved) |
@@ -78,7 +84,7 @@ Escalating an alert sets its status to Escalated, appends a record to `trias_soc
 ## What this demo does not do
 
 - It does not connect to a SIEM, a ticketing system, or an identity provider.
-- It does not ingest live alerts or telemetry.
+- It does not ingest live alerts or telemetry. Importing an export file is a manual, one off load, not a live feed.
 - It does not perform real authentication, SSO, or two factor verification.
 - The threat chart and alert volume chart on the dashboard stay sample figures.
 - The alert count, mean time to triage, and alert queue on the dashboard are sample figures until `soc.html` has been opened in this browser. After that they follow `trias_soc_dashboard`.
@@ -90,7 +96,7 @@ The layout adapts to tablets and phones: below 900 pixels wide the sidebar moves
 
 ## Roadmap
 
-- Real telemetry loaded from Sentinel exports
+- Real telemetry loaded from Sentinel exports: the importer, query and docs are built and tested on simulated data. Loading a real export from the lab workspace is the remaining step
 
 ## License
 

@@ -1,0 +1,13 @@
+IncidentNumber,Title,Severity,Status,Classification,CreatedTime,FirstModifiedTime,ProviderName,ProductNames,CompromisedEntity,Tactics,Techniques
+9001,Simulated password spray against cloud sign ins,High,Active,,2026-12-01T08:15:00.1234567Z,2026-12-01T08:31:00.0000000Z,Azure Sentinel,Azure Active Directory Identity Protection,user.alpha@sample.example,CredentialAccess,"[""T1110""]"
+9002,Simulated PowerShell download cradle on a workstation,High,New,,2026-12-01T09:40:00Z,,Azure Sentinel,Microsoft Defender for Endpoint,wks-sample-01.example,Execution,"[""T1059.001""]"
+9003,"Simulated ransomware note on a file share, multiple hosts",High,Active,,2026-12-02T06:05:00Z,2026-12-02T06:20:00Z,Azure Sentinel,Microsoft Defender for Endpoint,srv-files-sample.example,Impact,"[""T1486""]"
+9004,Simulated spearphishing attachment opened,Medium,Closed,TruePositive,2026-12-02T10:12:00Z,2026-12-02T10:30:00Z,Azure Sentinel,Microsoft Defender for Office 365,user.bravo@sample.example,InitialAccess,"[""T1566.001""]"
+9005,Simulated sign in from an unusual country,Medium,Closed,FalsePositive,2026-12-03T13:00:00Z,2026-12-03T13:09:00Z,Azure Sentinel,Azure Active Directory Identity Protection,user.charlie@sample.example,"InitialAccess,PrivilegeEscalation","[""T1078""]"
+9006,Simulated Windows event log cleared on a server,High,Active,,2026-12-04T02:30:00Z,2026-12-04T02:41:00Z,Azure Sentinel,Microsoft Sentinel,dc-sample-01.example,DefenseEvasion,"[""T1070.001""]"
+9007,Simulated HTTPS beacon to a rare domain,High,New,,2026-12-05T11:20:00Z,,Azure Sentinel,Microsoft Sentinel,wks-sample-02.example,CommandAndControl,"[""T1071.001""]"
+9008,Simulated new inbox rule forwarding mail outside the tenant,Medium,Active,,2026-12-06T15:45:00Z,2026-12-06T16:00:00Z,Azure Sentinel,Microsoft Cloud App Security,user.delta@sample.example,Collection,"[""T1114.003""]"
+9009,Simulated vulnerability scan from a documentation range address,Low,Closed,BenignPositive,2026-12-07T07:10:00Z,2026-12-07T07:18:00Z,Azure Sentinel,Microsoft Sentinel,203.0.113.25,Reconnaissance,"[""T1595.002""]"
+9010,Simulated scheduled task created to run at logon,Low,Closed,Undetermined,2026-12-08T12:00:00Z,2026-12-08T12:25:00Z,Azure Sentinel,Microsoft Defender for Endpoint,wks-sample-03.example,Persistence,"[""T1053.005""]"
+9011,Simulated large archive sent to an external address,High,Active,,2026-12-09T09:05:00Z,2026-12-09T09:12:00Z,Azure Sentinel,Microsoft Sentinel,srv-app-sample.example;198.51.100.44,Exfiltration,"[""T1048""]"
+9012,Simulated RDP session into a payroll host,Informational,New,,2026-12-10T14:30:00Z,,Azure Sentinel,Microsoft Defender for Endpoint,wks-sample-04.example,LateralMovement,"[""T1021.001""]"
