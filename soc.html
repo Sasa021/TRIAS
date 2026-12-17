@@ -9,6 +9,7 @@
 if (!sessionStorage.getItem('trias_session')) location.replace('index.html');
 </script>
 <script src="assets/trias-store.js"></script>
+<script src="assets/sentinel-import.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -126,6 +127,18 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 .form-error{font-size:11.5px;color:var(--red);min-height:16px;}
 .add-form{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
 .add-form.open{display:block;}
+.import-panel{display:none;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.import-panel.open{display:block;}
+.import-panel p{font-size:11.5px;color:var(--muted);line-height:1.5;margin-bottom:8px;}
+.import-panel a{color:var(--calm);font-weight:600;}
+.import-panel input[type=file]{font-size:12px;font-family:"DM Sans",sans-serif;max-width:100%;}
+.import-msg{margin-top:10px;border-radius:9px;padding:10px 12px;font-size:12px;line-height:1.5;border:1px solid var(--border);background:var(--pistage);color:var(--ink);}
+.import-msg[hidden],.import-actions[hidden]{display:none;}
+.import-msg.error{background:#FADBD8;border-color:#E6B0AA;color:#7B241C;}
+.import-msg.ok{background:#fff;border-color:var(--early);}
+.import-msg ul{margin:6px 0 0 18px;}
+.import-msg li{margin-bottom:2px;}
+.import-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
 
 .tactic-list{display:flex;flex-direction:column;gap:6px;}
 .tactic-row{display:grid;grid-template-columns:148px 1fr 28px;gap:8px;align-items:center;}
@@ -287,7 +300,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
 
   <div class="main-grid">
     <div class="left-col">
-      <p class="sample-note">Seeded alerts are sample demo data for a fictional environment. Sources such as Microsoft Sentinel, Defender for Endpoint, and Entra ID sign-in logs are labels only. TRIAS does not ingest telemetry.</p>
+      <p class="sample-note">Seeded alerts are sample demo data for a fictional environment. Sources such as Microsoft Sentinel, Defender for Endpoint, and Entra ID sign-in logs are labels only. TRIAS does not connect to Sentinel. You can load an incident export file you downloaded yourself with Import Sentinel export. The file is read in this browser and is never uploaded.</p>
 
       <div class="tabs">
       <button type="button" class="tab active" id="tab-queue" onclick="switchTab('queue')"><i class="ti ti-list-search"></i>Alert Queue</button>
@@ -300,6 +313,7 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
         <div class="card-title"><i class="ti ti-list-search"></i> Alert queue</div>
           <div style="display:flex;gap:6px">
             <button type="button" class="btn-sm btn-primary" id="btn-add-toggle"><i class="ti ti-plus"></i> Add alert</button>
+            <button type="button" class="btn-sm btn-outline" id="btn-import-toggle" aria-expanded="false" aria-controls="import-panel"><i class="ti ti-file-import"></i> Import Sentinel export</button>
             <button type="button" class="btn-sm btn-outline" id="btn-reset"><i class="ti ti-refresh"></i> Reset demo data</button>
           </div>
         </div>
@@ -309,6 +323,15 @@ body{font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--ink);disp
             <select class="fselect" id="f-sev" aria-label="Filter by severity"></select>
             <select class="fselect" id="f-status" aria-label="Filter by status"></select>
             <select class="fselect" id="f-analyst" aria-label="Filter by analyst"></select>
+          </div>
+          <div class="import-panel" id="import-panel">
+            <p><strong>Import Sentinel export.</strong> Choose a CSV or JSON file made with the query in <a href="https://github.com/Sasa021/TRIAS/blob/Secondary/docs/sentinel-import.md" target="_blank" rel="noopener">docs/sentinel-import.md</a>. The file is read inside this browser, nothing is uploaded, and the alerts are saved only in this browser. Sample alerts are replaced (escalated ones stay) and manual alerts stay. Reset demo data brings the sample queue back. You can try the <a href="docs/sentinel-sample/sample-sentinel-export.csv" download>simulated sample file</a> first.</p>
+            <input type="file" id="import-file" accept=".csv,.json,text/csv,application/json" aria-label="Choose a Sentinel export file"/>
+            <div class="import-msg" id="import-msg" role="status" aria-live="polite" hidden></div>
+            <div class="import-actions" id="import-actions" hidden>
+              <button type="button" class="btn-sm btn-primary" id="btn-import-apply"><i class="ti ti-check"></i> Import alerts</button>
+              <button type="button" class="btn-sm btn-outline" id="btn-import-cancel">Cancel</button>
+            </div>
           </div>
           <div class="add-form" id="add-form">
             <div class="form-row">
@@ -719,7 +742,7 @@ function renderList() {
     title.textContent = alert.title || '';
     var meta = document.createElement('div');
     meta.className = 'alert-meta';
-    meta.textContent = [alert.id, alert.sample ? 'Sample' : 'Manual', alert.source, alert.asset, alert.technique, responses[alert.id]].filter(Boolean).join(' · ');
+    meta.textContent = [alert.id, alert.imported ? 'Imported' : (alert.sample ? 'Sample' : 'Manual'), alert.source, alert.asset, alert.technique, responses[alert.id]].filter(Boolean).join(' · ');
     main.appendChild(title);
     main.appendChild(meta);
     var status = document.createElement('span');
@@ -797,7 +820,7 @@ function renderDetail(soft) {
   document.getElementById('d-time').textContent = formatWhen(alert.ts);
   document.getElementById('d-source').textContent = alert.source || '';
   document.getElementById('d-asset').textContent = alert.asset || '';
-  document.getElementById('d-tactic').textContent = alert.tactic || '';
+  document.getElementById('d-tactic').textContent = Array.isArray(alert.tacticsAll) && alert.tacticsAll.length > 1 ? alert.tacticsAll.join(', ') : (alert.tactic || '');
   document.getElementById('d-tech').textContent = (alert.technique || '') + (alert.techniqueName ? ' ' + alert.techniqueName : '');
   document.getElementById('d-title').textContent = alert.title || '';
   var sev = document.getElementById('d-sev');
@@ -838,7 +861,10 @@ function renderMitre() {
   var counts = {};
   TACTICS.forEach(function(name) { counts[name] = 0; });
   currentAlerts().forEach(function(alert) {
-    if (counts.hasOwnProperty(alert.tactic)) counts[alert.tactic] += 1;
+    var tactics = Array.isArray(alert.tacticsAll) && alert.tacticsAll.length ? alert.tacticsAll : [alert.tactic];
+    tactics.forEach(function(name) {
+      if (counts.hasOwnProperty(name)) counts[name] += 1;
+    });
   });
   var max = 1;
   TACTICS.forEach(function(name) { if (counts[name] > max) max = counts[name]; });
@@ -992,7 +1018,96 @@ function addManual() {
   renderAll();
 }
 
+var pendingImport = null;
+
+function importMessage(kind, heading, lines) {
+  var box = document.getElementById('import-msg');
+  box.hidden = false;
+  box.className = 'import-msg' + (kind ? ' ' + kind : '');
+  box.textContent = '';
+  var strong = document.createElement('strong');
+  strong.textContent = heading;
+  box.appendChild(strong);
+  if (lines && lines.length) {
+    var ul = document.createElement('ul');
+    lines.forEach(function(line) {
+      var li = document.createElement('li');
+      li.textContent = line;
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+}
+
+function clearImportState() {
+  pendingImport = null;
+  document.getElementById('import-actions').hidden = true;
+}
+
+function previewImport(result, fileName) {
+  if (!result.ok) {
+    clearImportState();
+    importMessage('error', 'Nothing was imported from ' + fileName + '.', result.errors);
+    return;
+  }
+  pendingImport = result;
+  var lines = ['Rows read: ' + result.stats.rows + '. Ready to import: ' + result.stats.imported + '. Skipped: ' + result.stats.skipped + '.'];
+  if (result.optionalMissing.length) lines.push('Optional columns not in the file: ' + result.optionalMissing.join(', ') + '. Those fields will be blank.');
+  result.notes.forEach(function(note) { lines.push(note); });
+  importMessage('ok', fileName + ' is valid.', lines);
+  document.getElementById('btn-import-apply').textContent = 'Import ' + result.stats.imported + ' alerts';
+  document.getElementById('import-actions').hidden = false;
+}
+
+function handleImportFile(file) {
+  clearImportState();
+  if (!file) return;
+  if (file.size > SentinelImport.MAX_BYTES) {
+    importMessage('error', 'Nothing was imported.', ['The file is larger than 4 MB. Shorten the lookback in the KQL query and export again.']);
+    return;
+  }
+  var reader = new FileReader();
+  reader.onload = function() {
+    var result;
+    try {
+      result = SentinelImport.parseExport(String(reader.result || ''), file.name, { techniques: TECHNIQUES });
+    } catch (err) {
+      result = { ok: false, errors: ['The file could not be read.'] };
+    }
+    previewImport(result, file.name);
+  };
+  reader.onerror = function() {
+    importMessage('error', 'Nothing was imported.', ['The browser could not read that file.']);
+  };
+  reader.readAsText(file);
+}
+
+function applyImport() {
+  if (!pendingImport) return;
+  var protectedIds = {};
+  loadEscalations().forEach(function(esc) { protectedIds[esc.alertId] = true; });
+  var merged = SentinelImport.mergeIntoQueue(currentAlerts(), pendingImport.alerts, protectedIds);
+  saveAlerts(merged.queue);
+  var saved = loadAlerts() || [];
+  if (saved.length !== merged.queue.length) {
+    importMessage('error', 'The alerts could not be saved.', ['Browser storage may be full or blocked. Try a smaller export, or free space with Reset demo data on the dashboard.']);
+    return;
+  }
+  var count = pendingImport.stats.imported;
+  selectedId = null;
+  clearImportState();
+  document.getElementById('import-file').value = '';
+  importMessage('ok', 'Imported ' + count + ' alerts.', [
+    merged.added + ' new, ' + merged.refreshed + ' refreshed, ' + merged.removedSamples + ' sample alerts replaced.',
+    'Data stays in this browser. Reset demo data restores the sample queue.'
+  ]);
+  renderAll();
+}
+
 function resetDemo() {
+  clearImportState();
+  document.getElementById('import-msg').hidden = true;
+  document.getElementById('import-file').value = '';
   TriasStore.clearEscalations();
   selectedId = null;
   saveAlerts(buildSeed());
@@ -1163,6 +1278,19 @@ document.getElementById('btn-add-toggle').addEventListener('click', function() {
 });
 document.getElementById('btn-add-save').addEventListener('click', addManual);
 document.getElementById('btn-reset').addEventListener('click', resetDemo);
+document.getElementById('btn-import-toggle').addEventListener('click', function() {
+  var open = document.getElementById('import-panel').classList.toggle('open');
+  this.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+document.getElementById('import-file').addEventListener('change', function(event) {
+  handleImportFile(event.target.files && event.target.files[0]);
+});
+document.getElementById('btn-import-apply').addEventListener('click', applyImport);
+document.getElementById('btn-import-cancel').addEventListener('click', function() {
+  clearImportState();
+  document.getElementById('import-file').value = '';
+  document.getElementById('import-msg').hidden = true;
+});
 document.getElementById('btn-save-triage').addEventListener('click', saveTriage);
 document.getElementById('btn-verdict').addEventListener('click', recordVerdict);
 document.getElementById('btn-note').addEventListener('click', addTriageNote);
